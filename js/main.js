@@ -75,4 +75,8 @@ class App {
 addEventListener('error', () => persist());
 document.fonts?.load("16px 'DotGothic16'").catch(() => {});
 window.pugStadium = new App();
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // 新しい版が入ったら、タイトル画面にいるときだけ開き直す（試合中は次に開いたとき）
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (document.querySelector('.press')) location.reload(); }, { once: true });
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

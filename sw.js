@@ -1,6 +1,6 @@
 // オフライン対応。ファイルを変えたら `node tools/build-sw.mjs` で一覧と版番号を作り直す。
 /* BUILD */
-const VERSION = 'a71b7a883f';
+const VERSION = 'e08d206009';
 const FILES = [
   "./",
   "css/style.css",
@@ -40,7 +40,14 @@ const FILES = [
 /* /BUILD */
 const CACHE = 'pugstadium-' + VERSION;
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pugstadium-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+// 起動時に真っ黒になることがあった版。残っている端末では、新しい版が入りしだい一度だけ開き直す
+const BROKEN = ['4fe2f92a3b', '4152dcca0d'].map(v => 'pugstadium-' + v);
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter(k => k.startsWith('pugstadium-') && k !== CACHE);
+  await Promise.all(old.map(k => caches.delete(k))); await self.clients.claim();
+  // 完了を待つと activate と開き直しが互いに待ち合うので、待たない
+  if (old.some(k => BROKEN.includes(k))) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+})()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
