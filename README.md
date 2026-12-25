@@ -65,6 +65,7 @@ ES Modules を使っているため、`index.html` を直接ダブルクリッ�
 ```bash
 npm test             # ルール・記録の整合・PWA のテスト
 npm run test:e2e     # 実ブラウザでの通しテスト（Playwright が必要）
+npm run test:webkit  # iPhone の Safari と同系統のエンジンでの通しテスト（webkit2gtk-driver と xvfb が必要）
 npm run balance      # CPU 同士を対戦させて打率・得点などの水準を確認
 npm run build:sw     # ファイルを変更したら必ず実行（オフライン用の一覧と版番号を更新）
 ```

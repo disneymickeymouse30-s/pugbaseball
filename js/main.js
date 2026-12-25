@@ -25,7 +25,7 @@ class App {
   resize() {
     const [w, ht] = this.size = this.measure(); if (!w || !ht) return; // まだ大きさが決まっていない。frame() が決まりしだい呼び直す
     const touch = matchMedia('(pointer:coarse)').matches, rot = ht > w * 1.05 && (touch || w < 700); this.rot = rot;
-    const W = rot ? ht : w, H = rot ? w : ht; document.documentElement.classList.toggle('rot', rot);
+    const W = rot ? ht : w, H = rot ? w : ht; document.documentElement.classList.toggle('rot', rot); document.documentElement.classList.toggle('narrow', W / H < 2.12);
     this.root.style.width = W + 'px'; this.root.style.height = H + 'px'; document.documentElement.style.fontSize = Math.max(10, Math.min(30, Math.min(H / 24.4, W / 45))) + 'px';
     this.view.resize(W / H); this.view.opt && (this.view.opt.inset = this.inset());
   }

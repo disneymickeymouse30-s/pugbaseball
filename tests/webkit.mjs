@@ -1,0 +1,43 @@
+// Safari と同じ系統のエンジン（WebKitGTK）で全画面と試合を通す： npm run test:webkit
+// 必要なもの（Ubuntu）： apt-get install webkit2gtk-driver xvfb
+import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const PORT = 8190, DRV = 8191, DISP = ':97', kids = [], sleep = ms => new Promise(r => setTimeout(r, ms));
+const run = (c, a, env = {}) => { const p = spawn(c, a, { stdio: 'ignore', env: { ...process.env, ...env } }); p.on('error', e => { console.error(`${c} を起動できません: ${e.message}`); process.exitCode = 1; }); kids.push(p); };
+run(process.execPath, [new URL('../tools/serve.mjs', import.meta.url).pathname, PORT]); run('Xvfb', [DISP, '-screen', '0', '1400x1000x24']); await sleep(800);
+run('WebKitWebDriver', ['-p', DRV], { DISPLAY: DISP, WEBKIT_DISABLE_COMPOSITING_MODE: '1', LIBGL_ALWAYS_SOFTWARE: '1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1', no_proxy: 'localhost', NO_PROXY: 'localhost' }); await sleep(800);
+let sid; const fails = [], ok = (c, n) => { console.log(c ? '  ok ' : '  NG ', n); if (!c) fails.push(n); };
+const wd = async (path, body, method = body ? 'POST' : 'GET') => { const r = await fetch(`http://127.0.0.1:${DRV}/session${sid ? '/' + sid + path : ''}`, { method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(55000) }), j = await r.json(); if (j.value?.error) throw new Error(j.value.error + ': ' + j.value.message); return j.value; };
+const js = (fn, ...args) => wd('/execute/async', { script: `const done = arguments[arguments.length - 1]; (${fn})(...[...arguments].slice(0, -1)).then(v => done({ v }), e => done({ e: String(e) }));`, args }).then(r => { if (r.e) throw new Error(r.e); return r.v; });
+const shot = async n => process.env.SHOTS && writeFileSync(`${process.env.SHOTS}/${n}.png`, Buffer.from(await wd('/screenshot'), 'base64'));
+try {
+  sid = (await wd('', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: process.env.MINIBROWSER || '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', args: ['--automation'] } } } })).sessionId;
+  await wd('/timeouts', { script: 50000, pageLoad: 20000 }); await wd('/window/rect', { width: 844, height: 440 }); await wd('/url', { url: `http://localhost:${PORT}/` }); await sleep(2500);
+  const s = await js(async () => ({ ua: navigator.userAgent, boot: document.getElementById('boot')?.innerText || '', title: !!document.querySelector('.press') }));
+  console.log(s.ua); ok(s.title && !s.boot, 'タイトルが出る ' + s.boot.replace(/\s+/g, ' ')); await shot('title');
+  if (s.title) {
+    await js(async () => { (await import('./js/core/storage.js')).save.seenTutorial = true; window.__err = []; addEventListener('error', e => __err.push(e.message)); addEventListener('unhandledrejection', e => __err.push(String(e.reason))); });
+    for (const [n, a] of [['menu', []], ['setup', ['open']], ['setup', ['exhibition']], ['leagueNew', []], ['cupNew', []], ['derby', []], ['lineup', []], ['scout', []], ['zukan', []], ['teams', []], ['records', []], ['trophies', []], ['tutorial', [0]], ['settings', []]]) {
+      const e = await js(async (n, a) => { pugStadium.screens[n](...a); await new Promise(r => setTimeout(r, 60)); const el = pugStadium.screens.el, W = el.getBoundingClientRect(); if (!el.children.length) return '画面が空'; const out = [...el.querySelectorAll('footer *,header *')].find(x => { const r = x.getBoundingClientRect(); return r.width && (r.left < W.left - 1 || r.right > W.right + 1); }); return out ? 'はみ出し: ' + out.textContent.slice(0, 20) : ''; }, n, a).catch(e => e.message); ok(!e, `画面 ${n} ${a} ${e}`); await shot(n + a);
+    }
+    for (const [w, ht] of [[390, 664], [375, 560], [360, 740], [844, 390]]) { // アプリ内表示の縦持ち、小さい機種など
+      await wd('/window/rect', { width: w, height: ht + 38 }); await sleep(500);
+      const e = await js(async () => { const out = []; for (const [n, a] of [['menu', []], ['setup', ['exhibition']], ['leagueNew', []], ['cupNew', []], ['derby', []], ['lineup', []], ['settings', []]]) { pugStadium.screens[n](...a); await new Promise(r => setTimeout(r, 60)); const el = pugStadium.screens.el, W = el.getBoundingClientRect(); for (const x of el.querySelectorAll('footer *,header *,.vsb')) { if (x.matches('.vsb') && x.scrollWidth > x.clientWidth + 1) { out.push('対戦カード'); break; } const r = x.getBoundingClientRect(); if (r.width && (r.left < W.left - 1 || r.right > W.right + 1 || r.top < W.top - 1 || r.bottom > W.bottom + 1)) { out.push(n + ':' + x.textContent.slice(0, 12)); break; } } } pugStadium.screens.setup('exhibition'); return [innerWidth, innerHeight, ...out]; });
+      ok(e.length === 2, `はみ出しなし ${e.join(' ')}`); await shot(`size${w}`);
+    }
+    await wd('/window/rect', { width: 844, height: 440 }); await sleep(400);
+    for (const first of [0, 1]) {
+      const r = await js(async first => {
+        const a = pugStadium; a.screens.go('open', { me: 'fawn', op: 'bay', first }); await new Promise(r => setTimeout(r, 2500)); const m = a.match, used = new Set(), press = s => { const e = document.querySelector('#hud ' + s); if (e && !e.disabled) { e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); used.add(s); } };
+        window.__go = async () => { let n = 0, last; while (!m.over && n++ < 144000) { m.step(1 / 60); for (const e of m.drain()) { a.view.onEvent(e); a.ui.onEvent(e); } a.ui.update(); if (n % 30 === 0) { a.view.update(0.5); a.view.draw(); } if (m.humanBats && m.state === 'flight' && last !== m.pitch && m.flightT > m.pitch.T - 0.06) { last = m.pitch; press('.batpad .gold'); } if (m.humanPitches && m.state === 'ready' && m.stateT > 0.3) press('.act.big.red'); if (n % 600 === 0) await new Promise(r => setTimeout(r)); } return { over: m.over, score: m.sides.map(s => s.score), used: [...used] }; };
+        return document.querySelectorAll('#hud button').length;
+      }, first); ok(r >= 3, '操作ボタンが出る'); await shot('match' + first);
+      const g = await js(async () => window.__go()); ok(g.over && g.used.length === 2, `試合が終わる ${g.score.join('-')}`); await sleep(3200); ok(await js(async () => !!document.querySelector('.result')), '結果画面が出る'); await shot('result' + first);
+    }
+    await js(async () => { pugStadium.startAttract(); pugStadium.screens.title(); }); await wd('/window/rect', { width: 420, height: 800 }); await sleep(800);
+    ok(await js(async () => pugStadium.rot && document.getElementById('app').clientWidth > document.getElementById('app').clientHeight), '縦持ちで回転表示'); await shot('portrait');
+    const errs = await js(async () => window.__err); ok(!errs.length, 'エラーなし ' + errs.slice(0, 3).join(' / '));
+  }
+} catch (e) { ok(false, e.message); }
+finally { if (sid) await wd('', null, 'DELETE').catch(() => {}); for (const k of kids) k.kill(); }
+console.log(fails.length ? `失敗 ${fails.length} 件` : 'すべて合格'); process.exit(fails.length ? 1 : 0);

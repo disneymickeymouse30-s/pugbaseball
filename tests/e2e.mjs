@@ -7,7 +7,8 @@ await new Promise(r => srv.stdout.once('data', r));
 const b = await chromium.launch(), fails = []; const ok = (c, n) => { console.log(c ? '  ok ' : '  NG ', n); if (!c) fails.push(n); };
 const open = async (ctx = {}, save) => {
   const c = await b.newContext({ ...devices['iPhone 13 landscape'], ...ctx }), p = await c.newPage(); p.setDefaultTimeout(5000);
-  p.on('pageerror', e => ok(false, 'ページエラー: ' + e.message)); if (save !== null) await p.addInitScript(s => { if (!localStorage['pugstadium.save.v1']) localStorage['pugstadium.save.v1'] = s; }, JSON.stringify({ v: 1, seenTutorial: true, bones: 150, settings: { innings: 3 }, ...save }));
+  p.on('pageerror', e => ok(false, 'ページエラー: ' + e.message)); await p.addInitScript(() => { for (const [o, k] of [[Document.prototype, 'createElement'], [Element.prototype, 'setAttribute']]) { const f = o[k]; o[k] = function (n, ...a) { if (!/^[A-Za-z_:][\w:.-]*$/.test(n)) throw new Error(`Safari では使えない名前: ${n}`); return f.call(this, n, ...a); }; } });
+  if (save !== null) await p.addInitScript(s => { if (!localStorage['pugstadium.save.v1']) localStorage['pugstadium.save.v1'] = s; }, JSON.stringify({ v: 1, seenTutorial: true, bones: 150, settings: { innings: 3 }, ...save }));
   await p.goto(URL_); await p.waitForFunction(() => window.pugStadium); return [p, c];
 };
 /** 試合を早送りしつつ、人間の操作を画面のボタンで行う */

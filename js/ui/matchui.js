@@ -9,7 +9,7 @@ import { overall, rank } from '../data/players.js';
 
 export class MatchUI {
   constructor(app) {
-    this.app = app; this.root = h('div#hud'); this.root.id = 'hud'; this.keys = e => this.key(e);
+    this.app = app; this.root = h('div', { id: 'hud' }); this.keys = e => this.key(e);
     this.sb = h('div.sb'); this.info = h('div.info'); this.msg = h('div.msg', { role: 'status', 'aria-live': 'polite' }); this.tip = h('div.tip'); this.left = h('div.ctl.l'); this.right = h('div.ctl.r'); this.timing = h('div.timing');
     this.root.append(this.sb, this.info, this.msg, this.tip, this.timing, h('button.pausebtn', { type: 'button', 'aria-label': 'ポーズ', on: { click: () => this.pause() } }, 'Ⅱ'), this.left, this.right);
     this.root.addEventListener('pointerdown', e => { if (e.target === this.root) this.m?.command('skip'); });

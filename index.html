@@ -50,7 +50,7 @@
     var boot = document.getElementById('boot'), msg = document.getElementById('boot-msg'); if (!boot) return;
     msg.innerText = text + '\n\nLINE などのアプリの中で開いているときは、メニューから Safari や Chrome で開いてください。' + (detail ? '\n\n（' + detail + '）' : '');
     if (document.getElementById('boot-btn')) return;
-    var b = document.createElement('button'); b.id = 'boot-btn'; b.innerText = 'もう一度よみこむ'; b.style.cssText = 'margin-top:16px;padding:12px 24px;font-size:16px'; b.onclick = function () { location.reload(); }; boot.appendChild(b);
+    var b = document.createElement('button'); b.id = 'boot-btn'; b.innerText = 'もう一度よみこむ'; b.style.cssText = 'margin-top:16px;padding:12px 24px;font-size:16px;background:#ffc83d;color:#1d1a33;border:0'; b.onclick = function () { location.reload(); }; boot.appendChild(b);
   }
   window.addEventListener('error', function (e) {
     var t = e.target; if (t && t !== window && t.tagName !== 'SCRIPT') return;
