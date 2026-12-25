@@ -148,7 +148,7 @@ export class Screens {
 
   // ───── 編成 ─────
   lineup(id = save.favTeam) {
-    let l = structuredClone(P.lineupOf(id)), sel = null; const free = () => save.owned.filter(x => !l.order.some(o => o.id === x) && !l.bench.includes(x) && !l.pitchers.includes(x));
+    let l = JSON.parse(JSON.stringify(P.lineupOf(id))), sel = null; const free = () => save.owned.filter(x => !l.order.some(o => o.id === x) && !l.bench.includes(x) && !l.pitchers.includes(x));
     const G = x => P.grow(playerById[x]), store = () => { save.lineups[id] = l; persist(); };
     const at = s => (s[0] === 'o' ? l.order[s[1]].id : s[0] === 'f' ? s[1] : l[s[0] === 'b' ? 'bench' : 'pitchers'][s[1]]);
     const put = (s, v) => { if (s[0] === 'o') l.order[s[1]].id = v; else if (s[0] === 'b') l.bench[s[1]] = v; else if (s[0] === 'p') l.pitchers[s[1]] = v; };
@@ -157,7 +157,7 @@ export class Screens {
       const pa = playerById[at(a)], pb = playerById[at(s)], pit = x => x[0] === 'p';
       if ((pit(a) && pb.pos !== 0) || (pit(s) && pa.pos !== 0) || (!pit(a) && a[0] !== 'f' && pb.pos === 0) || (!pit(s) && s[0] !== 'f' && pa.pos === 0)) { this.flash('投手と野手は入れかえできないワン'); return draw(); }
       if (a[0] === 'o' && s[0] === 'o') [l.order[a[1]], l.order[s[1]]] = [l.order[s[1]], l.order[a[1]]]; // 打順の入れ替え（守備位置ごと）
-      else { const x = at(a), y = at(s); put(a, y); put(s, x); if (a[0] === 'f' || s[0] === 'f') { /* 押し出された選手はベンチ外へ。固有球団の選手なら控えに戻せるよう残す */ (save.reserve ||= {})[id] = [...new Set([...(save.reserve?.[id] || []), a[0] === 'f' ? y : x])]; } }
+      else { const x = at(a), y = at(s); put(a, y); put(s, x); if (a[0] === 'f' || s[0] === 'f') { /* 押し出された選手はベンチ外へ。固有球団の選手なら控えに戻せるよう残す */ (save.reserve = save.reserve || {})[id] = [...new Set([...(save.reserve?.[id] || []), a[0] === 'f' ? y : x])]; } }
       se('ok'); store(); draw();
     };
     const row = (s, tag, sub) => { const p = G(at(s)); return h('button.lrow', { type: 'button', class: sel && sel[0] === s[0] && sel[1] === s[1] ? 'on' : '', on: { click: () => { se('tap'); tap(s); } } }, h('i', {}, tag), face(p, 2.4), h('b', {}, p.name), h('small', {}, sub ?? (p.pos === 0 ? `速${rank(p.arm)} 制${rank(p.control)} 変${rank(p.brk)} ス${rank(p.stamina)}` : `ミ${rank(p.meet)} パ${rank(p.power)} 走${rank(p.run)} 肩${rank(p.arm)} 守${rank(p.field)}`)), h('em', {}, overall(p))); };

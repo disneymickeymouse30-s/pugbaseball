@@ -10,7 +10,7 @@ import { Screens } from './ui/screens.js';
 
 class App {
   constructor() {
-    this.root = document.getElementById('app'); this.canvas = document.getElementById('game'); this.view = new View(this.canvas); this.paused = false; this.freeze = 0; this.acc = 0; this.last = 0;
+    this.root = document.getElementById('app'); this.canvas = document.getElementById('game'); this.view = new View(this.canvas); this.paused = false; this.freeze = 0; this.acc = 0; this.last = 0; this.boot = document.getElementById('boot');
     this.view.onFire = () => { if (!this.attract) se('firework'); };
     this.ui = new MatchUI(this); this.screens = new Screens(this); volume(save.settings);
     this.resize(); for (const e of ['resize', 'orientationchange']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 250); });
@@ -20,9 +20,11 @@ class App {
     this.startAttract(); this.screens.title(); requestAnimationFrame(t => this.frame(t));
   }
 
+  measure() { const d = document.documentElement; return [innerWidth || d.clientWidth, innerHeight || d.clientHeight]; }
   /** 縦持ちのときは画面全体を 90 度回して横画面のまま遊べるようにする */
   resize() {
-    const w = innerWidth, ht = innerHeight, touch = matchMedia('(pointer:coarse)').matches, rot = ht > w * 1.05 && (touch || w < 700); this.rot = rot;
+    const [w, ht] = this.size = this.measure(); if (!w || !ht) return; // まだ大きさが決まっていない。frame() が決まりしだい呼び直す
+    const touch = matchMedia('(pointer:coarse)').matches, rot = ht > w * 1.05 && (touch || w < 700); this.rot = rot;
     const W = rot ? ht : w, H = rot ? w : ht; document.documentElement.classList.toggle('rot', rot);
     this.root.style.width = W + 'px'; this.root.style.height = H + 'px'; document.documentElement.style.fontSize = Math.max(10, Math.min(30, Math.min(H / 24.4, W / 45))) + 'px';
     this.view.resize(W / H); this.view.opt && (this.view.opt.inset = this.inset());
@@ -52,6 +54,8 @@ class App {
 
   frame(t) {
     requestAnimationFrame(x => this.frame(x)); let dt = this.last ? Math.min(0.1, (t - this.last) / 1000) : 0; this.last = t;
+    // アプリ内ブラウザなどでは起動時の大きさが 0 だったり、resize が届かなかったりするので毎フレーム見張る
+    const [w, ht] = this.measure(); if (w !== this.size[0] || ht !== this.size[1]) this.resize(); if (!w || !ht) return;
     const m = this.match; if (!m || this.paused) return;
     if (this.freeze > 0) { this.freeze -= dt; } else {
       // 投球中はテンポを変えない（タイミングが変わってしまうため）
@@ -62,7 +66,7 @@ class App {
       }
       if (n >= 8) this.acc = 0;
     }
-    this.view.callT = Math.max(0, (this.view.callT || 0) - dt); this.view.update(dt); this.view.draw();
+    this.view.callT = Math.max(0, (this.view.callT || 0) - dt); this.view.update(dt); this.view.draw(); if (this.boot) { this.boot.remove(); this.boot = null; }
     if (this.attract) { if (m.over) this.startAttract(); return; }
     this.ui.update();
     if (m.over && !this.endT) { this.endT = 1; const w = m.derby || m.human[m.winner]; bgm(null); setTimeout(() => { if (this.match === m) { this.ui.stop(); this.onEnd(m); } }, m.derby ? 1300 : 2600); if (!m.derby) { this.ui.toast(m.winner < 0 ? '引き分け' : m.walkoff ? 'サヨナラ！！' : 'ゲームセット！', true); if (w) se('cheerL'); } else this.ui.toast('しゅうりょう！', true); }

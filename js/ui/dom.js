@@ -1,4 +1,6 @@
 import { se } from '../core/audio.js';
+// iOS 13 など古いブラウザ向け
+if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = function (...k) { this.textContent = ''; this.append(...k); };
 /** 小さな DOM 生成ヘルパー。文字は必ず textNode で入れる */
 export function h(tag, props = {}, ...kids) {
   const [name, ...cls] = tag.split('.'), el = document.createElement(name || 'div'); if (cls.length) el.className = cls.join(' ');

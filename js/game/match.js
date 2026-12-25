@@ -35,7 +35,7 @@ export class Match {
 
   scale(p, d) { if (!d) return p; const q = { ...p }; for (const k of ['meet', 'power', 'run', 'arm', 'field', 'control', 'stamina', 'brk']) q[k] = Math.max(5, Math.min(99, p[k] + d)); return q; }
   newPitcher(p, starter) { return { p, energy: 100, runs: 0, starter }; }
-  line(p, side) { const l = (this.box[p.id] ||= Object.assign(newLine(), { id: p.id, name: p.name, side })); return l; }
+  line(p, side) { const l = (this.box[p.id] = this.box[p.id] || Object.assign(newLine(), { id: p.id, name: p.name, side })); return l; }
   emit(e) { if (e.t === 'homerun' && this.human[this.half]) this.far = Math.max(this.far, e.dist); this.events.push(e); }
   drain() { const e = this.events; this.events = []; return e; }
   get off() { return this.sides[this.half]; }

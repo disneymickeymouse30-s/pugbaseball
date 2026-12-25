@@ -18,7 +18,25 @@
 </head>
 <body>
 <main id="app"><canvas id="game" width="960" height="540" aria-label="野球場"></canvas></main>
-<noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
+<div id="boot" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#1d1a33;color:#fff3d6;font:16px/1.8 sans-serif;text-align:center"><p id="boot-msg">よみこみ中…</p></div>
+<noscript><style>#boot-msg{display:none}</style><p style="position:fixed;top:40%;left:0;right:0;z-index:100;color:#fff;text-align:center">このゲームを遊ぶには JavaScript を有効にしてください。</p></noscript>
+<script>
+// 起動に失敗しても真っ黒のままにせず、理由と直し方を出す。古いブラウザでも動くよう、ここだけは昔の書き方にしている。
+(function () {
+  function show(text, detail) {
+    var boot = document.getElementById('boot'), msg = document.getElementById('boot-msg'); if (!boot) return;
+    msg.innerText = text + '\n\nLINE などのアプリの中で開いているときは、メニューから Safari や Chrome で開いてください。' + (detail ? '\n\n（' + detail + '）' : '');
+    if (document.getElementById('boot-btn')) return;
+    var b = document.createElement('button'); b.id = 'boot-btn'; b.innerText = 'もう一度よみこむ'; b.style.cssText = 'margin-top:16px;padding:12px 24px;font-size:16px'; b.onclick = function () { location.reload(); }; boot.appendChild(b);
+  }
+  window.addEventListener('error', function (e) {
+    var t = e.target; if (t && t !== window && t.tagName !== 'SCRIPT') return;
+    show('ゲームを起動できませんでした。', e.message || 'ファイルを読み込めませんでした');
+  }, true);
+  if (!('noModule' in document.createElement('script'))) show('このブラウザは古いため、ゲームを動かせません。');
+  setTimeout(function () { if (!document.getElementById('boot-btn')) show('読み込みに時間がかかっています。'); }, 15000);
+})();
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

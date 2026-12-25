@@ -2,7 +2,7 @@
 import { clamp } from '../core/util.js';
 import { newLine } from './match.js';
 export function quickSim(rng, teams, innings, extra = 3) {
-  const box = {}, line = (p, side) => (box[p.id] ||= Object.assign(newLine(), { id: p.id, side, g: 1 }));
+  const box = {}, line = (p, side) => (box[p.id] = box[p.id] || Object.assign(newLine(), { id: p.id, side, g: 1 }));
   const S = teams.map((t, i) => ({ i, team: t, order: [...t.order.map(o => o.p), t.pitchers[0]], pen: t.pitchers.slice(1), pit: t.pitchers[0], tired: 0, bat: 0, score: 0, ra: 0 }));
   S.forEach(s => s.order.forEach(p => line(p, s.i)));
   const def = S.map(s => s.order.slice(0, 8).reduce((a, p) => a + p.field, 0) / 8);

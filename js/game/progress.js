@@ -17,7 +17,7 @@ export function grow(p) {
   const q = { ...p, lv: g.lv }; for (const k in g.add) q[k] = Math.min(99, (p[k] || 0) + g.add[k]); return q;
 }
 function addXp(p, xp) {
-  const g = (save.growth[p.id] ||= { lv: 1, xp: 0, add: {} }), ups = []; if (g.lv >= MAX_LV) return ups;
+  const g = (save.growth[p.id] = save.growth[p.id] || { lv: 1, xp: 0, add: {} }), ups = []; if (g.lv >= MAX_LV) return ups;
   g.xp += Math.round(xp); const rng = new RNG(g.lv * 7919 + p.num * 31 + p.meet);
   while (g.lv < MAX_LV && g.xp >= needXp(g.lv)) {
     g.xp -= needXp(g.lv); g.lv++;
@@ -49,13 +49,13 @@ export function finishMatch(m, side, mode) {
   const me = m.sides[side], op = m.sides[1 - side], won = m.winner === side, lost = m.winner === 1 - side, T = save.totals;
   const mine = Object.values(m.box).filter(l => l.side === side), res = { won, lost, ups: [], trophies: [], unlocks: [], bones: 0 };
   T.games++; if (won) { T.w++; T.streak++; T.bestStreak = Math.max(T.bestStreak, T.streak); } else if (lost) { T.l++; T.streak = 0; } else T.d++;
-  const rec = (save.teamRec[me.team.id] ||= { w: 0, l: 0, d: 0 }), had = rec.w >= 3; rec[won ? 'w' : lost ? 'l' : 'd']++;
+  const rec = (save.teamRec[me.team.id] = save.teamRec[me.team.id] || { w: 0, l: 0, d: 0 }), had = rec.w >= 3; rec[won ? 'w' : lost ? 'l' : 'd']++;
   if (!had && rec.w >= 3) res.unlocks.push(`${me.team.name}のビジターユニフォーム`);
   if (won) save.beat[op.team.id] = (save.beat[op.team.id] || 0) + 1;
   for (const id in m.box) save.met[id] = 1;
   const f = 0.55 + Math.min(9, m.inning) / 9;
   for (const l of mine) {
-    const p = playerById[l.id]; addLine((save.career[l.id] ||= newLine()), l);
+    const p = playerById[l.id]; addLine((save.career[l.id] = save.career[l.id] || newLine()), l);
     T.hr += l.hr; T.sb += l.sb; T.so += l.so;
     const xp = (9 + (won ? 5 : 0) + l.h * 4 + l.hr * 9 + l.rbi * 3 + l.sb * 4 + l.so * 2 + l.outs * 0.9 + (m.mvp.id === l.id ? 12 : 0)) * f;
     res.ups.push(...addXp(p, xp));
@@ -66,7 +66,7 @@ export function finishMatch(m, side, mode) {
   if (m.perfect[side]) save.perfects.push(rcd); if (m.noHit[side]) save.nohits.push(rcd);
   res.bones = Math.round((won ? 34 : lost ? 14 : 20) * f * { easy: 0.9, normal: 1.1, hard: 1.4 }[m.level] + me.score + mine.reduce((a, l) => a + l.hr, 0) * 3);
   save.bones += res.bones;
-  if (m.winner >= 0 && m.mvp.side === side) (save.mvps ||= {})[m.mvp.id] = (save.mvps?.[m.mvp.id] || 0) + 1;
+  if (m.winner >= 0 && m.mvp.side === side) (save.mvps = save.mvps || {})[m.mvp.id] = (save.mvps?.[m.mvp.id] || 0) + 1;
   res.ctx = { won, walkoff: m.walkoff, for: me.score, against: op.score, mine, level: m.level };
   if (mode === 'league') res.league = leagueResult(m, side);
   if (mode === 'cup') res.cup = cupResult(m, side);
@@ -101,7 +101,7 @@ export const leagueGame = () => { const L = save.league; return L.days[L.day].fi
 function book(L, ids, score, box) {
   const w = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
   ids.forEach((id, i) => { const t = L.table[id]; t[w < 0 ? 'd' : w === i ? 'w' : 'l']++; t.rs += score[i]; t.ra += score[1 - i]; });
-  for (const id in box) addLine((L.stats[id] ||= Object.assign(newLine(), { team: ids[box[id].side] })), box[id]);
+  for (const id in box) addLine((L.stats[id] = L.stats[id] || Object.assign(newLine(), { team: ids[box[id].side] })), box[id]);
 }
 function playOthers(L) {
   const rng = new RNG(L.seed + L.day * 101), out = [];
