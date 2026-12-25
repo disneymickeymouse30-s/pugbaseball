@@ -14,7 +14,9 @@ npm start            # http://localhost:8080/
 ES Modules を使っているため、`index.html` を直接ダブルクリックしても動きません。必ず Web サーバー経由で開いてください（`python3 -m http.server` でも可）。
 
 ### 公開とホーム画面への追加
-- 静的ファイルなので、GitHub Pages などにリポジトリをそのまま置けば公開できます（パスはすべて相対）。
+- **GitHub Pages**：リポジトリの Settings → Pages → Source を「Deploy from a branch」にし、ブランチと `/ (root)` を選んで Save。
+  1〜2 分後に `https://disneymickeymouse30-s.github.io/pugbaseball/` で遊べます。以後はそのブランチに push するたび自動で更新されます。
+- 静的ファイルだけなので、ほかの Web サーバーでもそのまま動きます（パスはすべて相対）。
 - **HTTPS の URL** で一度開くと、以後は通信なしで起動します。
 - iPhone：Safari の共有 →「ホーム画面に追加」／ Android：Chrome のメニュー →「アプリをインストール」
 
