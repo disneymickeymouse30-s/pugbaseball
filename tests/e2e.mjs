@@ -1,0 +1,52 @@
+// 実ブラウザで通し確認： npm run test:e2e（Playwright が必要）
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const PORT = 8123, URL_ = `http://localhost:${PORT}/`, srv = spawn(process.execPath, [new URL('../tools/serve.mjs', import.meta.url).pathname, PORT]);
+await new Promise(r => srv.stdout.once('data', r));
+const b = await chromium.launch(), fails = []; const ok = (c, n) => { console.log(c ? '  ok ' : '  NG ', n); if (!c) fails.push(n); };
+const open = async (ctx = {}, save) => {
+  const c = await b.newContext({ ...devices['iPhone 13 landscape'], ...ctx }), p = await c.newPage(); p.setDefaultTimeout(5000);
+  p.on('pageerror', e => ok(false, 'ページエラー: ' + e.message)); if (save !== null) await p.addInitScript(s => { if (!localStorage['pugstadium.save.v1']) localStorage['pugstadium.save.v1'] = s; }, JSON.stringify({ v: 1, seenTutorial: true, bones: 150, settings: { innings: 3 }, ...save }));
+  await p.goto(URL_); await p.waitForFunction(() => window.pugStadium); return [p, c];
+};
+/** 試合を早送りしつつ、人間の操作を画面のボタンで行う */
+const autoplay = p => p.evaluate(async () => {
+  const a = pugStadium, m = a.match, press = s => { const e = document.querySelector('#hud ' + s); if (e && !e.disabled) e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return !!e; };
+  let last = null, n = 0, used = new Set();
+  while (!m.over && n++ < 60 * 60 * 40) {
+    m.step(1 / 60); for (const e of m.drain()) { a.view.onEvent(e); a.ui.onEvent(e); } a.ui.update(); if (n % 20 === 0) { a.view.update(1 / 3); a.view.draw(); }
+    if (m.humanBats && m.state === 'flight' && last !== m.pitch && m.flightT > m.pitch.T - 0.08 + m.rng.gauss(0.03)) { last = m.pitch; if (Math.abs(last.x) < 1.2 && Math.abs(last.y) < 1.2) { const s = n % 3 ? '.batpad .gold' : '.batpad .red'; if (press(s)) used.add('swing'); } }
+    if (m.humanPitches && m.state === 'ready' && m.stateT > 0.3) { press('.type:nth-child(' + (1 + (n % 5)) + ')'); m.command('aim', [((n % 7) - 3) / 3, ((n % 5) - 2) / 2]); if (press('.act.big.red')) used.add('pitch'); }
+    if (n % 600 === 0) await new Promise(r => setTimeout(r));
+  }
+  return { over: m.over, score: m.sides.map(s => s.score), used: [...used], inning: m.inning };
+});
+const tests = {
+  '通し：タイトル→オープン戦→結果→保存': async () => {
+    const [p] = await open(); await p.tap('.press'); await p.tap('.c1'); await p.tap('text=後攻'); await p.tap('text=試合開始'); const r = await autoplay(p);
+    ok(r.over && r.used.length === 2, `試合が成立（${r.score.join('-')} ${r.inning}回）`); await p.waitForSelector('.result .line'); ok(await p.locator('.mvp b').innerText(), 'MVP 表示');
+    const s = await p.evaluate(() => JSON.parse(localStorage['pugstadium.save.v1'])); ok(s.totals.games === 1 && s.trophies.first && s.bones > 150 && Object.keys(s.career).length >= 9, '成績・トロフィー・ほねが保存される');
+    await p.tap('text=メニューへ'); await p.reload(); ok((await p.evaluate(async () => (await import('./js/core/storage.js')).save.totals.games)) === 1, '再読み込みしても残る');
+  },
+  'ペナント：1 試合プレイ＋残りおまかせで閉幕': async () => {
+    const [p] = await open(); await p.evaluate(() => pugStadium.screens.league()); await p.tap('text=開幕'); await p.tap('text=試合開始'); ok((await autoplay(p)).over, 'リーグ戦の試合が成立'); await p.waitForSelector('.result'); await p.tap('text=つぎへ');
+    for (let i = 0; i < 10; i++) await p.tap('text=おまかせで進める'); const L = await p.evaluate(() => JSON.parse(localStorage['pugstadium.save.v1']).league); ok(L.done && L.titles.length === 8, 'タイトル 8 部門が決まる'); ok(Object.values(L.table).every(t => t.w + t.l + t.d === 11), '全球団 11 試合'); ok(Object.values(L.table).reduce((a, t) => a + t.w - t.l, 0) === 0, '勝敗の合計が一致'); await p.tap('text=個人成績'); await p.tap('text=順位表');
+  },
+  'トーナメント・ホームラン競争・スカウト・編成': async () => {
+    const [p] = await open(); await p.evaluate(() => pugStadium.screens.cup()); await p.tap('text=抽選して出場'); await p.tap('text=試合開始'); ok((await autoplay(p)).over, 'トーナメントの試合が成立'); await p.waitForSelector('.result'); await p.tap('text=つぎへ'); const c = await p.evaluate(() => JSON.parse(localStorage['pugstadium.save.v1']).cup); ok(c.over || c.round === 1, '勝てば次へ、負ければ終了'); 
+    await p.evaluate(() => pugStadium.screens.scout()); await p.tap('text=スカウトに行く'); await p.waitForSelector('text=なかまになった'); await p.evaluate(() => pugStadium.screens.lineup()); const s = await p.evaluate(() => JSON.parse(localStorage['pugstadium.save.v1'])); ok(s.owned.length === 1, 'スペシャルパグ獲得');
+    const pit = await p.evaluate(async id => (await import('./js/data/players.js')).playerById[id].pos === 0, s.owned[0]); await p.locator(pit ? '.lineup>div:nth-child(2) .lrow' : '.lineup>div:nth-child(1) .lrow').first().tap(); await p.locator('.lrow', { hasText: '外' }).first().tap(); ok(await p.evaluate(id => Object.values(JSON.parse(localStorage['pugstadium.save.v1']).lineups).some(l => JSON.stringify(l).includes(id)), s.owned[0]), '獲得したパグを起用できる');
+    await p.evaluate(() => pugStadium.screens.derby()); await p.tap('text=スタート！'); await p.waitForTimeout(200); ok((await autoplay(p)).over, 'ホームラン競争が時間で終わる'); await p.waitForSelector('text=もう一回');
+  },
+  'ポーズ・交代・縦持ち・キーボード': async () => {
+    const [p] = await open(); await p.evaluate(() => pugStadium.screens.go('open', { me: 'dragon', op: 'bay', first: 1 })); await p.waitForSelector('.course'); await p.tap('.pausebtn'); await p.tap('text=投手交代'); await p.locator('.pickp').first().tap(); ok(await p.evaluate(() => pugStadium.match.def.pitcher.starter === false && !pugStadium.paused), '投手交代');
+    await p.waitForSelector('.course'); await p.tap('.type.curve'); const box = await p.locator('.course').boundingBox(); await p.touchscreen.tap(box.x + box.width * 0.8, box.y + box.height * 0.3); const a = await p.evaluate(() => ({ ...pugStadium.match.pick })); ok(a.type === 'curve' && a.x > 0.7 && a.y > 0.4, 'タッチで球種とコースを選べる'); await p.keyboard.press('1'); await p.keyboard.press('Space'); ok(await p.evaluate(() => pugStadium.match.state === 'windup' && pugStadium.match.chosen.type === 'straight'), 'キーボードで投球');
+    const [q] = await open(devices['iPhone 13']); await q.evaluate(() => pugStadium.screens.go('open', { me: 'dragon', op: 'bay', first: 1 })); await q.waitForSelector('.course'); await q.waitForTimeout(100); const r = await q.locator('.course').boundingBox(); await q.touchscreen.tap(r.x + r.width * 0.7, r.y + r.height * 0.8); const v = await q.evaluate(() => ({ ...pugStadium.match.pick, rot: pugStadium.rot })); ok(v.rot && v.x > 0.7 && v.y > 0.4, '縦持ちでも回転表示でコースが正しく選べる');
+  },
+  'オフライン起動': async () => {
+    const [p, c] = await open(); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller); await c.setOffline(true); await p.reload(); await p.waitForFunction(() => window.pugStadium); await p.waitForSelector('.press'); ok(await p.evaluate(() => document.fonts.load("16px 'DotGothic16'").then(f => f.length > 0)), '通信なしで起動しフォントも出る');
+  },
+};
+await Promise.all(Object.entries(tests).map(async ([n, f]) => { try { await f(); console.log('✔', n); } catch (e) { ok(false, `${n}: ${e.message.split('\n').slice(0, 3).join(' ')}`); } }));
+await b.close(); srv.kill(); console.log(fails.length ? `失敗 ${fails.length} 件` : 'すべて合格'); process.exit(fails.length ? 1 : 0);

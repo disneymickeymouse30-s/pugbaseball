@@ -1,0 +1,74 @@
+import { save, persist } from './core/storage.js';
+import { unlock, volume, suspend, se, bgm } from './core/audio.js';
+import { View } from './render/view.js';
+import { Match } from './game/match.js';
+import { Derby } from './game/derby.js';
+import { buildTeam } from './game/team.js';
+import { TEAMS, teamById } from './data/teams.js';
+import { MatchUI } from './ui/matchui.js';
+import { Screens } from './ui/screens.js';
+
+class App {
+  constructor() {
+    this.root = document.getElementById('app'); this.canvas = document.getElementById('game'); this.view = new View(this.canvas); this.paused = false; this.freeze = 0; this.acc = 0; this.last = 0;
+    this.view.onFire = () => { if (!this.attract) se('firework'); };
+    this.ui = new MatchUI(this); this.screens = new Screens(this); volume(save.settings);
+    this.resize(); for (const e of ['resize', 'orientationchange']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 250); });
+    for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, unlock, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { suspend(document.hidden); if (document.hidden && this.match && !this.attract && !this.match.over) this.ui.pause(); this.last = 0; });
+    document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
+    this.startAttract(); this.screens.title(); requestAnimationFrame(t => this.frame(t));
+  }
+
+  /** 縦持ちのときは画面全体を 90 度回して横画面のまま遊べるようにする */
+  resize() {
+    const w = innerWidth, ht = innerHeight, touch = matchMedia('(pointer:coarse)').matches, rot = ht > w * 1.05 && (touch || w < 700); this.rot = rot;
+    const W = rot ? ht : w, H = rot ? w : ht; document.documentElement.classList.toggle('rot', rot);
+    this.root.style.width = W + 'px'; this.root.style.height = H + 'px'; document.documentElement.style.fontSize = Math.max(10, Math.min(30, Math.min(H / 24.4, W / 45))) + 'px';
+    this.view.resize(W / H); this.view.opt && (this.view.opt.inset = this.inset());
+  }
+  inset() { const s = getComputedStyle(this.root).paddingRight; return 14 + (parseFloat(s) || 0) * (540 / (this.root.clientHeight || 540)); }
+  /** 要素内の位置 0..1（回転を考慮） */
+  localPoint(e, el) { const r = el.getBoundingClientRect(); return this.rot ? [(e.clientY - r.top) / r.height, (r.right - e.clientX) / r.width] : [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
+
+  startAttract() {
+    const i = Math.floor(Math.random() * 12), j = (i + 1 + Math.floor(Math.random() * 11)) % 12; this.attract = true; this.ui.stop();
+    this.setMatch(new Match({ teams: [buildTeam(TEAMS[i].id), buildTeam(TEAMS[j].id, { uni: 0 })], innings: 9 }), ['day', 'dusk', 'night'][Math.floor(Math.random() * 3)]);
+  }
+  setMatch(m, time) { this.match = m; this.acc = 0; this.freeze = 0; this.paused = false; this.view.setMatch(m, { time, awayTeam: teamById[m.sides[0].team.id], homeTeam: teamById[m.sides[1].team.id], attract: this.attract, inset: this.inset() }); }
+
+  /** cfg: { teams, side, innings, level, time, tieBreak, onEnd(match), onQuit } */
+  play(cfg) {
+    const S = save.settings; this.attract = false; this.screens.clear();
+    const human = [cfg.side === 0, cfg.side === 1];
+    const m = new Match({ teams: cfg.teams, innings: cfg.innings, human, level: cfg.level, assist: S.assist, autoThrow: S.autoThrow, autoPitch: S.autoPitch, tieBreak: cfg.tieBreak, maxExtra: cfg.tieBreak ? 1 : 3 });
+    this.onEnd = cfg.onEnd; this.endT = 0; this.setMatch(m, cfg.time); this.ui.start(m, cfg);
+  }
+  derby(cfg) {
+    this.attract = false; this.screens.clear(); const S = save.settings;
+    const m = new Derby({ batter: cfg.batter, teams: cfg.teams, assist: S.assist, level: 'easy', seconds: cfg.seconds, slow: cfg.slow });
+    this.onEnd = cfg.onEnd; this.endT = 0; this.setMatch(m, cfg.time || S.time); this.ui.start(m, cfg);
+  }
+
+  frame(t) {
+    requestAnimationFrame(x => this.frame(x)); let dt = this.last ? Math.min(0.1, (t - this.last) / 1000) : 0; this.last = t;
+    const m = this.match; if (!m || this.paused) return;
+    if (this.freeze > 0) { this.freeze -= dt; } else {
+      // 投球中はテンポを変えない（タイミングが変わってしまうため）
+      this.acc += dt * (save.settings.fast && !this.attract && m.state !== 'flight' && m.state !== 'windup' ? 1.45 : 1);
+      let n = 0; while (this.acc >= 1 / 60 && n++ < 8 && this.freeze <= 0) {
+        this.acc -= 1 / 60; m.step(1 / 60);
+        for (const e of m.drain()) { this.view.onEvent(e); if (!this.attract) this.ui.onEvent(e); if (e.t === 'hit' && e.q > 0.75 && !this.attract) this.freeze = 0.07; if (e.t === 'strike' || e.t === 'out' || e.t === 'strikeout') this.view.callT = 0.7; }
+      }
+      if (n >= 8) this.acc = 0;
+    }
+    this.view.callT = Math.max(0, (this.view.callT || 0) - dt); this.view.update(dt); this.view.draw();
+    if (this.attract) { if (m.over) this.startAttract(); return; }
+    this.ui.update();
+    if (m.over && !this.endT) { this.endT = 1; const w = m.derby || m.human[m.winner]; bgm(null); setTimeout(() => { if (this.match === m) { this.ui.stop(); this.onEnd(m); } }, m.derby ? 1300 : 2600); if (!m.derby) { this.ui.toast(m.winner < 0 ? '引き分け' : m.walkoff ? 'サヨナラ！！' : 'ゲームセット！', true); if (w) se('cheerL'); } else this.ui.toast('しゅうりょう！', true); }
+  }
+}
+addEventListener('error', () => persist());
+document.fonts?.load("16px 'DotGothic16'").catch(() => {});
+window.pugStadium = new App();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('./sw.js').catch(() => {});
