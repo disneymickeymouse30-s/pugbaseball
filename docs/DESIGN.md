@@ -1,7 +1,7 @@
 # パグスタジアム！ 設計書
 
 ## 方針
-- 素の HTML / CSS / JavaScript（ES Modules）。ビルド工程・実行時依存・外部通信なし。
+- 素の HTML / CSS / JavaScript（ES Modules）。ビルド工程・外部通信なし。3D 描画用の three.js だけ `vendor/` に同梱。
 - **試合ロジック（`js/game`）は DOM / Canvas / 音に触れない。** 状態を持ち、`step(dt)` で進み、
   出来事を `events` に積むだけ。描画・音・UI はそれを読む。だから Node だけで試合を丸ごと検証できる。
 - 人間も CPU も同じ命令（`match.command()`）を使う。CPU だけの特別ルールは作らない。
@@ -30,7 +30,14 @@ js/game/quicksim.js   ペナントの他球場の試合を高速計算
 js/game/progress.js   経験値・解放・記録・リーグ戦・トーナメント
 js/render/sprites.js  パグのドット絵（コードで描画）
 js/render/stadium.js  球場と観客席
-js/render/view.js     カメラ・選手・ボール・演出
+js/render/view.js     カメラ・選手・ボール・演出（レトロ表示）
+js/render3d/view3d.js 3D 表示。View を継承し、選手の位置と姿勢はそのまま使って描画だけ差し替える
+js/render3d/pug.js    立体のパグと姿勢
+js/render3d/park.js   立体の球場・観客・照明
+js/render3d/studio.js メニュー・図鑑用にパグと球団マークを撮影する
+js/ui/art.js          メニューの絵の窓口（3D／レトロの切り替え）
+vendor/three.min.js   three.js 0.188.0 から使う部品だけを esbuild でまとめたもの
+fonts/mplus-rounded*  M PLUS Rounded 1c からゲーム内の文字だけを抜き出したもの（文字を増やしたら作り直す）
 js/ui/dom.js          DOM ヘルパー
 js/ui/screens.js      タイトル・メニュー・図鑑・編成など
 js/ui/matchui.js      試合中の操作ボタンとスコアボード

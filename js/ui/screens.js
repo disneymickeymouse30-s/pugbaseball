@@ -1,4 +1,4 @@
-import { h, btn, pic, choice, dialog } from './dom.js';
+import { h, btn, choice, dialog } from './dom.js';
 import { save, persist, reset, exportSave, importSave } from '../core/storage.js';
 import { bgm, jingle, se, volume } from '../core/audio.js';
 import { TEAMS, teamById, uniOf, UNI_NAMES } from '../data/teams.js';
@@ -9,13 +9,14 @@ import { PITCHES } from '../game/pitching.js';
 import { LEVELS } from '../game/ai.js';
 import { buildTeam } from '../game/team.js';
 import * as P from '../game/progress.js';
-import { portrait, emblem, sprite, MASCOT, MANAGER } from '../render/sprites.js';
+import { MASCOT, MANAGER } from '../render/sprites.js';
+import { facePic, bodyPic, emblemPic, livePic } from './art.js';
 import { fmtAvg, fmtEra, fmtIp } from '../core/util.js';
 
 const T = id => teamById[id];
 const uniFor = p => (p.team ? uniOf(p.team, P.uniIndex(p.team)) : uniOf(save.favTeam, P.uniIndex(save.favTeam)));
-const face = (p, rem = 4, mood, dim) => pic(portrait(p, uniFor(p), mood, dim), rem);
-const emb = (id, rem = 2) => pic(emblem(T(id)), rem);
+const face = (p, rem = 4, mood, dim) => facePic(p, uniFor(p), rem, mood, dim);
+const emb = (id, rem = 2) => emblemPic(T(id), rem);
 const INN = [[3, '3回'], [6, '6回'], [9, '9回']], LV = Object.entries(LEVELS).map(([k, v]) => [k, v.name]), TIME = [['day', '昼'], ['dusk', '夕方'], ['night', 'ナイター']];
 
 export class Screens {
@@ -33,7 +34,7 @@ export class Screens {
     this.clear(); bgm('title');
     this.el = h('div.screen.title', { on: { click: () => { se('bark'); this.menu(); } } },
       h('div.logo', {}, h('span.ltop', {}, '全国パグ野球選手権'), h('h1', {}, [...'パグスタジアム！'].map((c, i) => h('span', { style: { '--i': i } }, c)))),
-      h('div.heroes', {}, PLAYERS.filter(p => p.look.acc === 'none' && ['sparkle', 'round', 'wide'].includes(p.look.eyes)).filter((_, i) => [1, 9, 14, 24, 33].includes(i)).map((p, k) => pic(portrait(p, uniFor(p), k % 2 ? 'normal' : 'happy'), k === 2 ? 8 : 6))),
+      h('div.heroes', {}, PLAYERS.filter(p => p.look.acc === 'none' && ['sparkle', 'round', 'wide'].includes(p.look.eyes)).filter((_, i) => [1, 9, 14, 24, 33].includes(i)).map((p, k) => facePic(p, uniFor(p), k === 2 ? 8 : 6, k % 2 ? 'normal' : 'happy'))),
       h('button.press', { type: 'button' }, 'タップしてスタート'));
     this.app.root.append(this.el);
   }
@@ -47,7 +48,7 @@ export class Screens {
   }
   async welcome() {
     save.seenTutorial = true; persist();
-    const r = await dialog(this.app.root, 'ようこそ、監督！', h('div.talk', {}, pic(portrait(MANAGER, uniOf('fawn', 0)), 6), h('p', {}, 'はじめてなら、まず打撃練習でタイミングをつかむのがおすすめだワン。')), [['no', 'あとで', 'back'], ['how', 'あそびかた'], ['go', '打撃練習', 'gold']]);
+    const r = await dialog(this.app.root, 'ようこそ、監督！', h('div.talk', {}, facePic(MANAGER, uniOf('fawn', 0), 6), h('p', {}, 'はじめてなら、まず打撃練習でタイミングをつかむのがおすすめだワン。')), [['no', 'あとで', 'back'], ['how', 'あそびかた'], ['go', '打撃練習', 'gold']]);
     if (r === 'how') this.tutorial(); if (r === 'go') this.practice(() => this.menu());
   }
 
@@ -57,7 +58,7 @@ export class Screens {
   }
   teamInfo(id) {
     const t = T(id), ps = teamPlayers(id).map(P.grow), avg = (a, k) => Math.round(a.reduce((s, p) => s + p[k], 0) / a.length), bat = ps.slice(0, 8), pit = ps.slice(11), v = [['打撃', avg(bat, 'meet')], ['長打', avg(bat, 'power')], ['機動', avg(bat, 'run')], ['守備', avg(bat, 'field')], ['投手', Math.round((avg(pit, 'control') + avg(pit, 'arm') + avg(pit, 'brk')) / 3)]], r = save.teamRec[id], u = P.uniIndex(id);
-    return h('div.tinfo', {}, h('div.row', {}, emb(id, 3), h('div', {}, h('b', {}, t.name), h('small', {}, r ? `${r.w}勝${r.l}敗${r.d}分` : 'まだ使っていない'))), h('p', {}, t.trait), h('div.bars', {}, v.map(([n, x]) => bar(n, x))), h('div.row.pugs', {}, bat.slice(1, 5).map(p => pic(sprite(p, uniOf(id, u), 'front', 'stand'), 3.4))),
+    return h('div.tinfo', {}, h('div.row', {}, emb(id, 3), h('div', {}, h('b', {}, t.name), h('small', {}, r ? `${r.w}勝${r.l}敗${r.d}分` : 'まだ使っていない'))), h('p', {}, t.trait), h('div.bars', {}, v.map(([n, x]) => bar(n, x))), h('div.row.pugs', {}, bat.slice(1, 5).map(p => bodyPic(p, uniOf(id, u), 3.4, 'front', 'stand'))),
       h('div', {}, h('small', {}, 'ユニフォーム'), choice([0, 1, 2].map(i => [i, UNI_NAMES[i], !P.uniUnlocked(id, i)]), u, i => { save.uni[id] = i; persist(); this.redraw?.(); }, 'ユニフォーム'), h('small.hint', {}, !P.uniUnlocked(id, 1) ? 'この球団で3勝するとビジター解放' : !P.uniUnlocked(id, 2) ? 'リーグかトーナメント優勝でゴールド解放' : '')));
   }
   setup(mode) {
@@ -83,7 +84,7 @@ export class Screens {
     if (r && r.trophies.length) setTimeout(() => se('trophy'), 700);
     if (r && m.perfect[side]) news.unshift(h('p.new', {}, '★ 完全試合達成！！ ★')); else if (r && m.noHit[side]) news.unshift(h('p.new', {}, '★ ノーヒットノーラン！ ★'));
     this.el = h('div.screen.result', {}, h('div.panel', {}, h('h1', { class: won ? 'won' : '' }, !r ? (w < 0 ? '引き分け' : `${m.sides[w].team.name}の勝ち`) : won ? (m.walkoff ? 'サヨナラ勝ち！' : '勝利！') : r.lost ? 'ざんねん…' : '引き分け'), line,
-      h('div.row.top', {}, h('div.mvp', {}, pic(portrait(mv, m.sides[l.side].team.uni, 'happy'), 6), h('div', {}, h('small', {}, 'この試合のMVP'), h('b', {}, l.name), h('span', {}, l.outs ? `${fmtIp(l.outs)}回 ${l.so}奪三振 ${l.ra}失点` : `${l.ab}打数${l.h}安打 ${l.hr ? l.hr + '本塁打 ' : ''}${l.rbi}打点`), m.winP && h('small', {}, `勝 ${m.winP.name}　負 ${m.loseP.name}${m.saveP ? `　S ${m.saveP.name}` : ''}`))),
+      h('div.row.top', {}, h('div.mvp', {}, facePic(mv, m.sides[l.side].team.uni, 6, 'happy'), h('div', {}, h('small', {}, 'この試合のMVP'), h('b', {}, l.name), h('span', {}, l.outs ? `${fmtIp(l.outs)}回 ${l.so}奪三振 ${l.ra}失点` : `${l.ab}打数${l.h}安打 ${l.hr ? l.hr + '本塁打 ' : ''}${l.rbi}打点`), m.winP && h('small', {}, `勝 ${m.winP.name}　負 ${m.loseP.name}${m.saveP ? `　S ${m.saveP.name}` : ''}`))),
         r && h('div.gain', {}, h('p.bone', {}, `ほね +${r.bones}`), h('div.news', {}, news.length ? news : h('p', {}, 'みんな経験値をもらった')))),
       h('div.row.end', {}, buttons.map(([t, f, c]) => btn(t, f, c || '')))));
     this.app.root.append(this.el);
@@ -171,7 +172,7 @@ export class Screens {
   // ───── スカウト ─────
   scout() {
     const left = SPECIALS.length - save.owned.length, stage = h('div.stage', {}, left ? [face(SPECIALS.find(p => !save.owned.includes(p.id)), 8, 'normal', true), h('p', {}, `まだ見ぬスペシャルパグが${left}匹`)] : h('p', {}, '全員なかまにした！'));
-    const go = btn(`スカウトに行く（ほね${P.SCOUT_COST}）`, async () => { const r = P.scout(); if (!r) return; go.disabled = true; stage.replaceChildren(pic(sprite(MASCOT, uniOf(save.favTeam, 0), 'front', 'cheer1'), 9), h('p', {}, 'さがしています…')); se('bark'); await new Promise(f => setTimeout(f, 900)); if (!stage.isConnected) return; se('trophy'); this.scout(); this.el.querySelector('.stage').replaceChildren(face(r.p, 9, 'happy'), h('b', {}, `${r.p.name}が なかまになった！`), h('p', {}, r.p.note), h('small', {}, `${POS_NAME[r.p.pos]}　総合 ${overall(r.p)}　「チーム編成」で起用できます`)); r.trophies.forEach(t => this.flash('トロフィー獲得：' + t.name)); }, 'gold wide'); go.disabled = save.bones < P.SCOUT_COST || !left;
+    const go = btn(`スカウトに行く（ほね${P.SCOUT_COST}）`, async () => { const r = P.scout(); if (!r) return; go.disabled = true; stage.replaceChildren(bodyPic(MASCOT, uniOf(save.favTeam, 0), 9, 'front', 'cheer1'), h('p', {}, 'さがしています…')); se('bark'); await new Promise(f => setTimeout(f, 900)); if (!stage.isConnected) return; se('trophy'); this.scout(); this.el.querySelector('.stage').replaceChildren(face(r.p, 9, 'happy'), h('b', {}, `${r.p.name}が なかまになった！`), h('p', {}, r.p.note), h('small', {}, `${POS_NAME[r.p.pos]}　総合 ${overall(r.p)}　「チーム編成」で起用できます`)); r.trophies.forEach(t => this.flash('トロフィー獲得：' + t.name)); }, 'gold wide'); go.disabled = save.bones < P.SCOUT_COST || !left;
     this.show('スカウト', h('div.col.grow.center', {}, stage, h('p', {}, `もっている ほね：${save.bones}`), go, save.bones < P.SCOUT_COST && left ? h('small.hint', {}, '試合やホームラン競争、トロフィーで ほね がもらえます') : ''), { back: () => this.menu() });
   }
 
@@ -180,11 +181,11 @@ export class Screens {
     const list = team === 'sp' ? SPECIALS : teamPlayers(team), known = p => save.met[p.id] || save.owned.includes(p.id), info = h('div.panel.side'), box = h('div.pgrid'); let cur = list.find(known) || list[0];
     const draw = () => { box.replaceChildren(...list.map(p => h('button.pbtn', { type: 'button', class: p.id === cur.id ? 'on' : '', on: { click: () => { se('tap'); cur = p; draw(); } } }, face(p, 3.8, 'normal', !known(p)), h('b', {}, known(p) ? p.name : '？？？'), h('small', {}, known(p) ? POS_NAME[p.pos] : '未対戦')))); info.replaceChildren(known(cur) ? this.pcard(cur) : h('div.center', {}, face(cur, 7, 'normal', true), h('p', {}, cur.special ? 'スカウトで仲間にすると登録されます' : '試合で会うと登録されます'))); }; draw();
     const n = PLAYERS.filter(known).length;
-    this.show('選手図鑑', [h('div.col.grow', {}, h('div.row.tabsline', {}, h('div.tline', {}, TEAMS.map(t => h('button.tmini', { type: 'button', class: t.id === team ? 'on' : '', 'aria-label': t.name, on: { click: () => { se('tap'); this.zukan(t.id); } } }, emb(t.id, 2))), h('button.tmini', { type: 'button', class: team === 'sp' ? 'on' : '', on: { click: () => { se('tap'); this.zukan('sp'); } } }, '★')), h('b', {}, `${n}/${PLAYERS.length}`)), h('div.scroll.grow', {}, box)), info], { back: () => this.menu(), cls: 'split' });
+    this.show(`選手図鑑 ${n}/${PLAYERS.length}`, [h('div.col.grow', {}, h('div.row.tabsline', {}, h('div.tline', {}, TEAMS.map(t => h('button.tmini', { type: 'button', class: t.id === team ? 'on' : '', 'aria-label': t.name, on: { click: () => { se('tap'); this.zukan(t.id); } } }, emb(t.id, 2))), h('button.tmini', { type: 'button', class: team === 'sp' ? 'on' : '', on: { click: () => { se('tap'); this.zukan('sp'); } } }, '★'))), h('div.scroll.grow', {}, box)), info], { back: () => this.menu(), cls: 'split' });
   }
   pcard(p0) {
     const p = P.grow(p0), g = save.growth[p.id] || { lv: 1, xp: 0 }, l = save.career[p.id], pit = p.pos === 0;
-    return h('div.pcard', {}, h('div.row', {}, face(p, 6, 'normal'), h('div', {}, h('b', {}, p.name), h('small', {}, p.team ? T(p.team).name : 'スペシャルパグ'), h('small', {}, `${COATS[p.look.coat]}　背番号${p.num}`), h('small', {}, `${POS_NAME[p.pos]}　${p.throws === 'L' ? '左' : '右'}投${p.bats === 'L' ? '左' : '右'}打`), h('span.lv', {}, `Lv${g.lv}`, h('span.xp', {}, h('i', { style: { width: Math.min(100, (g.xp / P.needXp(g.lv)) * 100) + '%' } }))))), p.note && h('p', {}, p.note), h('div.bars', {}, STATS.filter(([k]) => pit || (k !== 'control' && k !== 'stamina')).map(([k, n]) => bar(n, p[k], p0[k])), pit && bar('変化球', p.brk, p0.brk), pit && h('small', {}, `得意球：${PITCHES[p.best].name}`)),
+    return h('div.pcard', {}, h('div.row', {}, livePic(p, uniFor(p), 7.4, () => this.app.rot) || face(p, 6, 'normal'), h('div', {}, h('b', {}, p.name), h('small', {}, p.team ? T(p.team).name : 'スペシャルパグ'), h('small', {}, `${COATS[p.look.coat]}　背番号${p.num}`), h('small', {}, `${POS_NAME[p.pos]}　${p.throws === 'L' ? '左' : '右'}投${p.bats === 'L' ? '左' : '右'}打`), h('span.lv', {}, `Lv${g.lv}`, h('span.xp', {}, h('i', { style: { width: Math.min(100, (g.xp / P.needXp(g.lv)) * 100) + '%' } }))))), p.note && h('p', {}, p.note), h('div.bars', {}, STATS.filter(([k]) => pit || (k !== 'control' && k !== 'stamina')).map(([k, n]) => bar(n, p[k], p0[k])), pit && bar('変化球', p.brk, p0.brk), pit && h('small', {}, `得意球：${PITCHES[p.best].name}`)),
       l ? h('p.stat', {}, pit ? `通算 ${l.w}勝${l.l}敗${l.s}S 防御率${fmtEra(l.er, l.outs)} ${l.so}奪三振` : `通算 ${fmtAvg(l.h, l.ab)} ${l.hr}本 ${l.rbi}打点 ${l.sb}盗塁（${l.g}試合）`) : h('p.stat', {}, 'まだ通算記録はありません'));
   }
   teams() {
@@ -203,14 +204,14 @@ export class Screens {
 
   // ───── あそびかた ─────
   tutorial(i = 0) {
-    const u = uniOf('fawn', 0), bu = uniOf('kuro', 0), B = PLAYERS[2], F = PLAYERS[21], s = (p, un, f, po, r) => pic(sprite(p, un, f, po, r), 7);
+    const u = uniOf('fawn', 0), bu = uniOf('kuro', 0), B = PLAYERS[2], F = PLAYERS[21], s = (p, un, f, po, r) => bodyPic(p, un, 7, f, po, r);
     const pages = [
       ['打つ', [s(F, bu, 'front', 'wind1'), s(B, u, 'side', 'swing2', 'bat')], ['ボールがホームに来た瞬間に「スイング」。', 'アシストONなら、ちぢむ輪が黄色になったときがベスト！', '早いと引っ張り、遅いと流し方向へ飛びます。']],
       ['打ち方を使い分ける', [s(B, u, 'side', 'bat', 'bat'), s(B, u, 'side', 'bunt', 'bat')], ['「強振」はホームランが出やすいけれど、当たりにくい。', '「バント」は走者を進めたいときに。', 'ボール球は「見送り」。4つでフォアボール！']],
       ['走る', [s(B, u, 'side', 'run0', 'run'), s(B, u, 'side', 'run2', 'run')], ['走塁は自動です。', '「進塁」でもう一つ先の塁へ、「帰塁」で戻ります。', '投球の前に「盗塁」を押すと、投球と同時にスタート。']],
       ['投げる', [s(F, bu, 'front', 'wind2'), s(F, bu, 'front', 'throw')], ['球種をえらび、マスでコースを決めて「投球」。', '★は得意球。すみをねらうと打たれにくい。', 'スタミナが減ったら、ポーズから投手交代！']],
       ['守る', [s(F, bu, 'side', 'dive'), s(F, bu, 'side', 'catch')], ['捕球もベースカバーも自動。送球先も自動で選びます。', '自分で決めたいときは、塁のボタンを先に押しておこう。']],
-      ['ルールと、強くなる方法', [pic(portrait(B, u, 'happy'), 7), pic(sprite(MASCOT, u, 'front', 'cheer1'), 7)], ['3アウトで攻守交代。同点なら延長戦（最大3回）。', '試合をすると選手がレベルアップし、「ほね」がもらえます。', 'ほね100本で、新しいパグをスカウト！']]];
+      ['ルールと、強くなる方法', [facePic(B, u, 7, 'happy'), bodyPic(MASCOT, u, 7, 'front', 'cheer1')], ['3アウトで攻守交代。同点なら延長戦（最大3回）。', '試合をすると選手がレベルアップし、「ほね」がもらえます。', 'ほね100本で、新しいパグをスカウト！']]];
     const [t, pics, text] = pages[i], last = i === pages.length - 1;
     this.show('あそびかた', h('div.panel.how.grow', {}, h('div.howpics', {}, pics), h('div', {}, h('h2', {}, `${i + 1}. ${t}`), text.map(x => h('p', {}, x)))), { back: () => this.menu(), foot: [h('span.hint', {}, `${i + 1} / ${pages.length}`), i > 0 && btn('まえへ', () => this.tutorial(i - 1)), last ? btn('打撃練習をする', () => this.practice(() => this.menu()), 'gold') : btn('つぎへ', () => this.tutorial(i + 1), 'gold')] });
   }
@@ -219,7 +220,7 @@ export class Screens {
   settings() {
     const S = save.settings, row = (l, c, d) => h('div.set', {}, h('span', {}, l, d && h('small', {}, d)), c), on = [[true, 'ON'], [false, 'OFF']], set = k => v => { S[k] = v; persist(); volume(S); };
     const vol = [[0, '切'], [0.3, '小'], [0.6, '中'], [1, '大']], near = v => vol.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
-    this.show('設定', h('div.panel.scroll.grow.setlist', {}, row('打撃アシスト', choice(on, S.assist, set('assist'), '打撃アシスト'), 'タイミングの輪を表示し、当たりやすくする'), row('送球オート', choice(on, S.autoThrow, set('autoThrow'), '送球オート'), 'OFFにすると自分で送球先を選ぶ'), row('投球おまかせ', choice(on, S.autoPitch, set('autoPitch'), '投球おまかせ'), 'CPUが代わりに投げてくれる'), row('テンポを速く', choice(on, S.fast, set('fast'), 'テンポを速く'), '投球中以外を早送り'), row('縦持ちのときは縦画面', choice(on, S.tall, v => { set('tall')(v); this.app.resize(); }, '縦持ちのときは縦画面'), 'OFFにすると、縦持ちでも横画面を回して表示'), row('BGM', choice(vol, near(S.bgm), set('bgm'), 'BGM')), row('効果音', choice(vol, near(S.se), v => { set('se')(v); se('crack'); }, '効果音')),
+    this.show('設定', h('div.panel.scroll.grow.setlist', {}, row('グラフィック', choice([['3d', '3D'], ['retro', 'レトロ']], S.gfx, async v => { S.gfx = v; persist(); await this.app.graphics(); this.settings(); if (v === '3d' && !this.app.cg) this.flash('この端末では3D表示を使えません'); }, 'グラフィック'), '動きが重いときや、ドット絵で遊びたいときは「レトロ」'), row('打撃アシスト', choice(on, S.assist, set('assist'), '打撃アシスト'), 'タイミングの輪を表示し、当たりやすくする'), row('送球オート', choice(on, S.autoThrow, set('autoThrow'), '送球オート'), 'OFFにすると自分で送球先を選ぶ'), row('投球おまかせ', choice(on, S.autoPitch, set('autoPitch'), '投球おまかせ'), 'CPUが代わりに投げてくれる'), row('テンポを速く', choice(on, S.fast, set('fast'), 'テンポを速く'), '投球中以外を早送り'), row('縦持ちのときは縦画面', choice(on, S.tall, v => { set('tall')(v); this.app.resize(); }, '縦持ちのときは縦画面'), 'OFFにすると、縦持ちでも横画面を回して表示'), row('BGM', choice(vol, near(S.bgm), set('bgm'), 'BGM')), row('効果音', choice(vol, near(S.se), v => { set('se')(v); se('crack'); }, '効果音')),
       row('セーブデータ', h('div.row', {}, btn('書き出す', () => { const a = h('a', { href: URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' })), download: 'pugstadium-save.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'small'), btn('読み込む', () => { const f = h('input', { type: 'file', accept: '.json,application/json' }); f.onchange = async () => { try { importSave(await f.files[0].text()); volume(save.settings); this.settings(); this.flash('読み込みました'); } catch { this.flash('読み込めないファイルです'); } }; f.click(); }, 'small'), btn('消す', async () => { if ((await dialog(this.app.root, 'ぜんぶ消しますか？', '選手の成長・記録・スカウトしたパグがすべて消えます。元に戻せません。', [['n', 'やめる'], ['y', '消す', 'red']])) === 'y') { reset(); volume(save.settings); this.title(); } }, 'small red')))), { back: () => this.menu() });
   }
   flash(t) { const e = h('div.flash', { role: 'status' }, t); this.app.root.append(e); setTimeout(() => e.remove(), 2400); }

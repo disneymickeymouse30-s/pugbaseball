@@ -1,11 +1,13 @@
 // オフライン対応。ファイルを変えたら `node tools/build-sw.mjs` で一覧と版番号を作り直す。
 /* BUILD */
-const VERSION = 'cf1652f8b9';
+const VERSION = 'c3af1653a5';
 const FILES = [
   "./",
   "css/style.css",
   "fonts/dotgothic16-ja.woff2",
   "fonts/dotgothic16-latin.woff2",
+  "fonts/mplus-rounded-latin.woff2",
+  "fonts/mplus-rounded.woff2",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -32,10 +34,17 @@ const FILES = [
   "js/render/sprites.js",
   "js/render/stadium.js",
   "js/render/view.js",
+  "js/render3d/index.js",
+  "js/render3d/park.js",
+  "js/render3d/pug.js",
+  "js/render3d/studio.js",
+  "js/render3d/view3d.js",
+  "js/ui/art.js",
   "js/ui/dom.js",
   "js/ui/matchui.js",
   "js/ui/screens.js",
-  "manifest.webmanifest"
+  "manifest.webmanifest",
+  "vendor/three.min.js"
 ];
 /* /BUILD */
 const CACHE = 'pugstadium-' + VERSION;

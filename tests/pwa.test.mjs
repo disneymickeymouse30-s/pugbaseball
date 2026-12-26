@@ -9,5 +9,5 @@ test('index.html の先読み一覧に js がすべて入っている', async ()
   const { readFileSync, readdirSync } = await import('node:fs'), root = new URL('../', import.meta.url);
   const walk = d => readdirSync(new URL(d + '/', root), { withFileTypes: true }).flatMap(f => (f.isDirectory() ? walk(`${d}/${f.name}`) : `${d}/${f.name}`));
   const list = [...readFileSync(new URL('index.html', root), 'utf8').matchAll(/modulepreload" href="([^"]+)"/g)].map(m => m[1]);
-  if (JSON.stringify(list.sort()) !== JSON.stringify(walk('js').sort())) throw new Error('modulepreload の一覧が古い');
+  if (JSON.stringify(list.sort()) !== JSON.stringify([...walk('js'), 'vendor/three.min.js'].sort())) throw new Error('modulepreload の一覧が古い');
 });

@@ -10,7 +10,7 @@ const ZX = 7, ZY = 7.5, ZC = 12; // コース座標 → ドット
 const FONT = "'DotGothic16', monospace";
 
 export class View {
-  constructor(canvas) { this.cv = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.cam = { x: 0, y: 6.8, z: 3 }; this.t = 0; this.parts = []; this.cheer = 0; this.shake = 0; this.pops = []; this.trail = []; }
+  constructor(canvas, overlay = false) { this.cv = canvas; this.g = canvas.getContext('2d', { alpha: overlay }); this.cam = { x: 0, y: 6.8, z: 3 }; this.t = 0; this.parts = []; this.cheer = 0; this.shake = 0; this.pops = []; this.trail = []; }
 
   resize(aspect, tall) {
     this.tall = null;
@@ -49,6 +49,8 @@ export class View {
     for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283, v = 46 + (i % 2) * 22; this.parts.push({ x, y, z, vx: Math.cos(a) * v, vy: 0, vz: Math.sin(a) * v, g: 26, life: 0.9, c, s: 2 }); }
     this.onFire && this.onFire();
   }
+
+  dispose() {}
 
   update(dt) {
     this.t += dt; const m = this.m; if (!m) return;

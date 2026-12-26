@@ -7,17 +7,34 @@ import { buildTeam } from './game/team.js';
 import { TEAMS, teamById } from './data/teams.js';
 import { MatchUI } from './ui/matchui.js';
 import { Screens } from './ui/screens.js';
+import { setStudio } from './ui/art.js';
+
+const load3D = () => import('./render3d/index.js');
 
 class App {
-  constructor() {
-    this.root = document.getElementById('app'); this.canvas = document.getElementById('game'); this.view = new View(this.canvas); this.paused = false; this.freeze = 0; this.acc = 0; this.last = 0; this.boot = document.getElementById('boot');
-    this.view.onFire = () => { if (!this.attract) se('firework'); };
+  /** three: 3D 表示の部品（読み込めなければ null でドット絵になる） */
+  constructor(three) {
+    this.root = document.getElementById('app'); this.canvas = document.getElementById('game'); this.three = three; this.makeView(); this.paused = false; this.freeze = 0; this.acc = 0; this.last = 0; this.boot = document.getElementById('boot');
     this.ui = new MatchUI(this); this.screens = new Screens(this); volume(save.settings);
     this.resize(); for (const e of ['resize', 'orientationchange']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 250); });
     for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, unlock, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { suspend(document.hidden); if (document.hidden && this.match && !this.attract && !this.match.over) this.ui.pause(); this.last = 0; });
     document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
     this.startAttract(); this.screens.title(); requestAnimationFrame(t => this.frame(t));
+  }
+
+  makeView() {
+    this.cg = false; this.view = null;
+    if (this.three && save.settings.gfx !== 'retro') try { this.view = new this.three.View3D(this.canvas); this.studio = this.studio || new this.three.Studio(); this.cg = true; } catch (e) { console.warn('3D 表示を使えないため、ドット絵で表示します', e); document.getElementById('gl')?.remove(); this.fresh(); this.view = null; }
+    this.view = this.view || new View(this.canvas); setStudio(this.cg ? this.studio : null); document.documentElement.classList.toggle('three', this.cg);
+    this.view.onFire = () => { if (!this.attract) se('firework'); };
+  }
+  /** キャンバスは一度使うと種類を変えられないので、切り替えるときは新しくする */
+  fresh() { const c = this.canvas.cloneNode(false); this.canvas.replaceWith(c); this.canvas = c; }
+  /** 設定の「グラフィック」を反映する */
+  async graphics() {
+    if (save.settings.gfx !== 'retro' && !this.three) this.three = await load3D().catch(() => null);
+    this.view.dispose(); this.fresh(); this.makeView(); this.startAttract(); this.resize();
   }
 
   measure() { const d = document.documentElement; return [innerWidth || d.clientWidth, innerHeight || d.clientHeight]; }
@@ -76,7 +93,9 @@ class App {
 }
 addEventListener('error', () => persist());
 document.fonts?.load("16px 'DotGothic16'").catch(() => {});
-window.pugStadium = new App();
+// 起動の失敗を index.html の案内に伝えるため、Promise の外で動かす
+const start = three => setTimeout(() => { window.pugStadium = new App(three); });
+if (save.settings.gfx === 'retro') start(null); else load3D().catch(e => { console.warn(e); return null; }).then(start);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   // 新しい版が入ったら、タイトル画面にいるときだけ開き直す（試合中は次に開いたとき）
   if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (document.querySelector('.press')) location.reload(); }, { once: true });

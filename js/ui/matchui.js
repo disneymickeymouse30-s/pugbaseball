@@ -1,9 +1,9 @@
 // 試合中の操作ボタン・スコアボード・メッセージ。命令は match.command() に渡すだけ。
-import { h, btn, choice, dialog, pic } from './dom.js';
+import { h, btn, choice, dialog } from './dom.js';
 import { PITCHES, PITCH_KEYS } from '../game/pitching.js';
 import { save, persist } from '../core/storage.js';
 import { se, bgm, jingle, volume } from '../core/audio.js';
-import { portrait } from '../render/sprites.js';
+import { facePic } from './art.js';
 import { fmtAvg, clamp } from '../core/util.js';
 import { overall, rank } from '../data/players.js';
 
@@ -141,7 +141,7 @@ export class MatchUI {
     if (r === 'quit') { const y = await dialog(this.app.root, 'やめますか？', 'この試合の記録は残りません。', [['no', 'つづける'], ['yes', 'やめる', 'red']]); this.app.paused = false; if (y === 'yes') this.opt.onQuit(); return; }
     if (r === 'pit' || r === 'ph') {
       const list = r === 'pit' ? m.def.pen : m.off.bench, side = r === 'pit' ? 1 - m.half : m.half;
-      const n = await dialog(this.app.root, r === 'pit' ? 'だれに代える？' : `${m.batter.name}の代打は？`, '', [[-1, 'やめる', 'back'], ...list.map((p, i) => [i, h('span.pickp', {}, pic(portrait(p, m.sides[side].team.uni), 3), h('span', {}, p.name, h('small', {}, `総合${overall(p)} ${r === 'pit' ? `制${rank(p.control)} 肩${rank(p.arm)}` : `ミ${rank(p.meet)} パ${rank(p.power)}`}`)))])]);
+      const n = await dialog(this.app.root, r === 'pit' ? 'だれに代える？' : `${m.batter.name}の代打は？`, '', [[-1, 'やめる', 'back'], ...list.map((p, i) => [i, h('span.pickp', {}, facePic(p, m.sides[side].team.uni, 3), h('span', {}, p.name, h('small', {}, `総合${overall(p)} ${r === 'pit' ? `制${rank(p.control)} 肩${rank(p.arm)}` : `ミ${rank(p.meet)} パ${rank(p.power)}`}`)))])]);
       if (n >= 0) { if (r === 'pit') m.changePitcher(side, n); else m.pinchHit(side, n); this.isig = ''; this.mode = null; }
     }
     this.app.paused = false;
