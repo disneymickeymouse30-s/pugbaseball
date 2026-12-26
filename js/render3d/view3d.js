@@ -4,7 +4,7 @@ import { clamp, lerp } from '../core/util.js';
 import { pathPoint } from '../game/field.js';
 import { pitchAt, atBody } from '../game/pitching.js';
 import { SWING_LAG } from '../game/batting.js';
-import { View } from '../render/view.js';
+import { View, pick } from '../render/view.js';
 import { PX } from '../render/stadium.js';
 import { Pug, TOY } from './pug.js';
 import { Park } from './park.js';
@@ -103,6 +103,7 @@ export class View3D extends View {
     for (const p of this.pops) { const [x, y, ok] = p.fixed ? [cv.width / 2, cv.height * 0.34, true] : this.at(p.x, p.y, p.z / 14); if (ok) this.text(p.text, clamp(x, 60, cv.width - 60), y - p.t * 26, p.color, 30); }
     if (m.state === 'live') this.radar();
   }
+  edge(frac, rot, n) { const gl = this.R.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, d = new Uint8Array((rot ? h : w) * 4); if (rot) gl.readPixels(Math.floor(w * (1 - frac)) - 3, 0, 1, h, gl.RGBA, gl.UNSIGNED_BYTE, d); else gl.readPixels(0, Math.ceil(h * frac) + 2, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); return pick(d, n, false); }
   /** 重い端末では、なめらかさを優先して細かさを自動で落とす。省電力モードなど、端末側が 30 枚に抑えていて効果がないときは元へ戻す */
   pace(ms) {
     if (ms > 200 || this.locked) return; this.ms += (ms - this.ms) * 0.04; this.slow = this.ms > 23 ? this.slow + ms : 0; if (this.slow < 1800) return;

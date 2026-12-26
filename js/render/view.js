@@ -9,6 +9,9 @@ import { buildStadium, BOARD, PX, W, H, bgX, bgY } from './stadium.js';
 const ZX = 7, ZY = 7.5, ZC = 12; // コース座標 → ドット
 const FONT = "'DotGothic16', monospace";
 
+/** 1 列の画素から等間隔に n 色（まわりをならす） */
+export function pick(d, n, rev) { const L = d.length / 4, out = []; for (let i = 0; i < n; i++) { const a = Math.floor((i / n) * L), b = Math.max(a + 1, Math.floor(((i + 1) / n) * L)), s = [0, 0, 0]; for (let k = a; k < b; k++) for (let j = 0; j < 3; j++) s[j] += d[k * 4 + j]; out.push(s.map(v => v / (b - a))); } return rev ? out.reverse() : out; }
+
 export class View {
   constructor(canvas, overlay = false) { this.cv = canvas; this.g = canvas.getContext('2d', { alpha: overlay }); this.cam = { x: 0, y: 6.8, z: 3 }; this.t = 0; this.parts = []; this.cheer = 0; this.shake = 0; this.pops = []; this.trail = []; }
 
@@ -51,6 +54,8 @@ export class View {
   }
 
   dispose() {}
+  /** 画面の下端（回転表示では右端）から frac の位置の色を、画面の左から順に n 個 */
+  edge(frac, rot, n) { const { width: w, height: h } = this.cv, d = rot ? this.g.getImageData(Math.floor(w * (1 - frac)) - 3, 0, 1, h).data : this.g.getImageData(0, Math.floor(h * (1 - frac)) - 3, w, 1).data; return pick(d, n, rot); }
 
   update(dt) {
     this.t += dt; const m = this.m; if (!m) return;

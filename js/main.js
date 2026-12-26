@@ -19,6 +19,7 @@ class App {
     this.resize(); for (const e of ['resize', 'orientationchange']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 250); });
     for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, unlock, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { suspend(document.hidden); if (document.hidden && this.match && !this.attract && !this.match.over) this.ui.pause(); this.last = 0; });
+    addEventListener('scroll', () => { if (this.ext && (scrollX || scrollY)) scrollTo(0, 0); });
     document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
     this.startAttract(); this.screens.title(); requestAnimationFrame(t => this.frame(t));
   }
@@ -40,6 +41,11 @@ class App {
   measure() { const d = document.documentElement; return [innerWidth || d.clientWidth, innerHeight || d.clientHeight]; }
   /** iPhone のホーム画面から開くと、画面の高さが実際より短く伝わり下に帯が残る。その足りない分（縦持ちのときだけ） */
   hidden(w, ht) { const d = screen.height - ht; return navigator.standalone === true && w === screen.width && d > 0 && d <= 100 ? d : 0; }
+  /** 帯の部分には背景しか映らない端末があるので、背景にも絵の下端の色を流しておく */
+  band(t) {
+    if (!this.ext || t - (this.bandT || 0) < 120) return; this.bandT = t; const el = this.screens.el, veil = !el ? null : el.classList.contains('title') ? [20, 16, 50, 0.45] : el.classList.contains('result') ? [22, 18, 48, 0.35] : this.cg ? [30, 20, 70, 0.78] : [22, 18, 48, 0.72];
+    const c = this.view.edge(this.ext / this.root[this.rot ? 'clientWidth' : 'clientHeight'], this.rot, 14).map(p => `rgb(${p.map((v, i) => Math.round(veil ? v + (veil[i] - v) * veil[3] : v))})`); document.documentElement.style.backgroundImage = `linear-gradient(90deg,${c})`;
+  }
   /** 縦持ちなら縦画面用の配置（tall）。設定で切ると、画面全体を 90 度回して横画面のまま遊べる（rot） */
   resize() {
     const [w, ht] = this.size = this.measure(); if (!w || !ht) return; // まだ大きさが決まっていない。frame() が決まりしだい呼び直す
@@ -47,7 +53,8 @@ class App {
     if (this.tall !== undefined && this.tall !== tall && this.match && !this.attract) this.freeze = 0.8; // 傾けた瞬間の投球を見逃さないよう一息おく
     this.tall = tall;
     const W = rot ? ht : w, H = rot ? w : ht; document.documentElement.classList.toggle('rot', rot); document.documentElement.classList.toggle('narrow', !tall && W / H < 2.12); document.documentElement.classList.toggle('tall', tall);
-    const ext = this.hidden(w, ht), fullW = W + (rot ? ext : 0), fullH = H + (rot ? 0 : ext); document.documentElement.style.setProperty('--ext', ext + 'px'); // 絵だけ帯まで広げ、ボタンの位置と大きさは変えない
+    const ext = (this.ext = this.hidden(w, ht)), root = document.documentElement; if (ext) { root.style.setProperty('--page', screen.height + 'px'); root.classList.add('fullpage'); } else if (w !== screen.width) root.classList.remove('fullpage'); if (!ext) root.style.backgroundImage = '';
+    const fullW = W + (rot ? ext : 0), fullH = H + (rot ? 0 : ext); document.documentElement.style.setProperty('--ext', ext + 'px'); // 絵だけ帯まで広げ、ボタンの位置と大きさは変えない
     this.root.style.width = fullW + 'px'; this.root.style.height = fullH + 'px'; document.documentElement.style.fontSize = Math.max(10, Math.min(30, tall ? Math.min(W / 25, H / 38) : Math.min(H / 24.4, W / 45))) + 'px';
     this.view.resize(fullW / fullH, tall); this.ui.fit(); this.view.opt && (this.view.opt.inset = this.inset());
   }
@@ -88,7 +95,7 @@ class App {
       }
       if (n >= 8) this.acc = 0;
     }
-    this.view.callT = Math.max(0, (this.view.callT || 0) - dt); this.view.update(dt); this.view.draw(); if (this.boot) { this.boot.remove(); this.boot = null; }
+    this.view.callT = Math.max(0, (this.view.callT || 0) - dt); this.view.update(dt); this.view.draw(); this.band(t); if (this.boot) { this.boot.remove(); this.boot = null; }
     if (this.attract) { if (m.over) this.startAttract(); return; }
     this.ui.update();
     if (m.over && !this.endT) { this.endT = 1; const w = m.derby || m.human[m.winner]; bgm(null); setTimeout(() => { if (this.match === m) { this.ui.stop(); this.onEnd(m); } }, m.derby ? 1300 : 2600); if (!m.derby) { this.ui.toast(m.winner < 0 ? '引き分け' : m.walkoff ? 'サヨナラ！！' : 'ゲームセット！', true); if (w) se('cheerL'); } else this.ui.toast('しゅうりょう！', true); }
