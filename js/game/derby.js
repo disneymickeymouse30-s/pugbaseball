@@ -32,7 +32,7 @@ export class Derby extends Match {
     const r = this.rng; this.def.pitcher.energy = 100;
     this.startWindup({ type: this.practice || r.chance(0.72) ? 'straight' : r.pick(['curve', 'slider']), x: r.gauss(0.3), y: r.gauss(0.3) });
   }
-  release() { super.release(); const p = this.pitch; p.x = Math.max(-0.9, Math.min(0.9, p.x)); p.y = Math.max(-0.8, Math.min(0.9, p.y)); p.stuff = 0; if (this.slow) p.T *= 1.18; }
+  release() { super.release(); const p = this.pitch; p.hbp = false; p.x = Math.max(-0.9, Math.min(0.9, p.x)); p.y = Math.max(-0.8, Math.min(0.9, p.y)); p.stuff = 0; if (this.slow) p.T *= 1.18; }
   makePlay(kind, ball) { this.swings++; this.play = new DerbyPlay(ball, this.fielders(), e => this.emit(e)); this.set('live'); }
   applyPlay() {
     const p = this.play;

@@ -25,7 +25,12 @@ try {
       const e = await js(async () => { const out = []; for (const [n, a] of [['menu', []], ['setup', ['exhibition']], ['leagueNew', []], ['cupNew', []], ['derby', []], ['lineup', []], ['settings', []]]) { pugStadium.screens[n](...a); await new Promise(r => setTimeout(r, 60)); const el = pugStadium.screens.el, W = el.getBoundingClientRect(); for (const x of el.querySelectorAll('footer *,header *,.vsb')) { if (x.matches('.vsb') && x.scrollWidth > x.clientWidth + 1) { out.push('対戦カード'); break; } const r = x.getBoundingClientRect(); if (r.width && (r.left < W.left - 1 || r.right > W.right + 1 || r.top < W.top - 1 || r.bottom > W.bottom + 1)) { out.push(n + ':' + x.textContent.slice(0, 12)); break; } } } pugStadium.screens.setup('exhibition'); return [innerWidth, innerHeight, ...out]; });
       ok(e.length === 2, `はみ出しなし ${e.join(' ')}`); await shot(`size${w}`);
     }
-    await wd('/window/rect', { width: 844, height: 440 }); await sleep(400);
+    for (const [w, ht, notch] of [[447, 794, 59], [447, 664, 0], [844, 390, 0], [844, 390, 59]]) { // 時計やノッチを避けて右へ寄っても投手を隠さない
+      await wd('/window/rect', { width: w, height: ht + 38 }); await sleep(400);
+      const r = await js(async notch => { const a = pugStadium; document.documentElement.style.setProperty('--sl', notch + 'px'); a.screens.go('open', { me: 'kuro', op: 'carp', first: 0 }); await new Promise(r => setTimeout(r, 3200)); const W = a.root.clientWidth, k = W / a.view.cv.width, pitcher = (a.view.sx(0) - 40) * k, box = a.root.getBoundingClientRect(), end = s => { const q = document.querySelector(s).getBoundingClientRect(); return a.rot ? q.bottom - box.top : q.right - box.left; }; return [Math.round(Math.max(end('.sb'), end('.info'))), Math.round(pitcher)]; }, notch);
+      ok(r[0] <= r[1], `得点表示が投手に重ならない ${w}x${ht} 余白${notch}：${r.join(' ≦ ')}`); await shot(`hud${w}_${ht}_${notch}`);
+    }
+    await js(async () => document.documentElement.style.removeProperty('--sl')); await wd('/window/rect', { width: 844, height: 440 }); await sleep(400);
     for (const first of [0, 1]) {
       const r = await js(async first => {
         const a = pugStadium; a.screens.go('open', { me: 'fawn', op: 'bay', first }); await new Promise(r => setTimeout(r, 2500)); const m = a.match, used = new Set(), press = s => { const e = document.querySelector('#hud ' + s); if (e && !e.disabled) { e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); used.add(s); } };

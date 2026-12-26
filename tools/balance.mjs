@@ -13,7 +13,7 @@ if (shard === undefined) {
     c.on('exit', ok);
   })));
   const g = 2 * N, r = k => ((sum[k] || 0) / g).toFixed(2);
-  console.log(`打率 ${(sum.h / sum.ab).toFixed(3)} 得点 ${r('runs')} 安打 ${r('h')} 二塁打 ${r('d')} 三塁打 ${r('t')} 本塁打 ${r('hr')} 四球 ${r('bb')} 三振 ${r('k')} 盗塁 ${r('sb')}/${r('cs')} 失策 ${r('errs')} 併殺 ${r('dp')} 犠飛 ${r('sf')} 三重殺 ${sum.trip || 0} 球数 ${r('np')} 打点 ${r('rbi')}`);
+  console.log(`打率 ${(sum.h / sum.ab).toFixed(3)} 得点 ${r('runs')} 安打 ${r('h')} 二塁打 ${r('d')} 三塁打 ${r('t')} 本塁打 ${r('hr')} 四球 ${r('bb')} 死球 ${r('hbp')} 三振 ${r('k')} 盗塁 ${r('sb')}/${r('cs')} 失策 ${r('errs')} 併殺 ${r('dp')} 犠飛 ${r('sf')} 三重殺 ${sum.trip || 0} 球数 ${r('np')} 打点 ${r('rbi')}`);
   console.log(`1試合 ${(sum.secs / N / 60).toFixed(1)}分 平均 ${(sum.inn / N).toFixed(2)}回 長いプレー ${sum.long || 0} 固まり ${sum.stuck || 0} 所要 ${((Date.now() - t0) / 1000).toFixed(0)}秒`);
   console.log(Object.entries(w).sort((a, b) => b[1] - a[1]).map(x => x.join(':')).join(' '));
 } else {

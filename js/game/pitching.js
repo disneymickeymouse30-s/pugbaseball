@@ -10,6 +10,12 @@ export const PITCHES = {
 export const PITCH_KEYS = Object.keys(PITCHES);
 export const inZone = p => Math.abs(p.x) <= 1.1 && Math.abs(p.y) <= 1.1;
 
+/** 打者の体に当たるコースか。体は打席側（右打者なら画面左）の BODY より外 */
+export const BODY = 1.9;
+export const atBody = (p, bats) => (bats === 'L' ? p.x : -p.x) > BODY && Math.abs(p.y) < 1.7;
+const PLUNK = 0.25; // そのコースでも、残りは打者がよける
+export const plunks = (rng, p, bats) => atBody(p, bats) && rng.chance(PLUNK);
+
 /** energy: 0-100。40 を切ると球威と制球が落ちる */
 export function throwPitch(rng, pitcher, type, aimX, aimY, energy, speedMul = 1) {
   const d = PITCHES[type], tired = clamp((40 - energy) / 40, 0, 1);

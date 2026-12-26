@@ -13,7 +13,7 @@ for (const innings of [3, 6, 9]) test(`${innings}イニングの試合が最後�
     const L = Object.values(m.box), sum = (side, k) => L.filter(l => l.side === side).reduce((a, l) => a + l[k], 0);
     for (const i of [0, 1]) {
       const me = m.sides[i], o = 1 - i;
-      assert.equal(me.score, me.line.reduce((a, b) => a + b, 0)); assert.equal(me.score, sum(i, 'r')); assert.equal(me.score, sum(o, 'ra')); assert.equal(sum(i, 'h'), sum(o, 'ph')); assert.equal(sum(i, 'k'), sum(o, 'so')); assert.equal(sum(i, 'bb'), sum(o, 'pbb')); assert.ok(sum(i, 'rbi') <= me.score); assert.ok(sum(o, 'er') <= sum(o, 'ra'));
+      assert.equal(me.score, me.line.reduce((a, b) => a + b, 0)); assert.equal(me.score, sum(i, 'r')); assert.equal(me.score, sum(o, 'ra')); assert.equal(sum(i, 'h'), sum(o, 'ph')); assert.equal(sum(i, 'k'), sum(o, 'so')); assert.equal(sum(i, 'bb'), sum(o, 'pbb')); assert.equal(sum(i, 'hbp'), sum(o, 'phb')); assert.ok(sum(i, 'rbi') <= me.score); assert.ok(sum(o, 'er') <= sum(o, 'ra'));
       const outs = sum(o, 'outs'), full = me.line.length; if (i === 0) assert.equal(outs, full * 3); else assert.ok(outs <= full * 3 && (outs === full * 3 || m.walkoff));
       // 打席 = 得点 + 残塁 + アウト
       if (i === 0) assert.equal(sum(0, 'pa'), me.score + me.left + outs);

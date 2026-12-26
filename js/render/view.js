@@ -1,7 +1,7 @@
 // 試合の状態を読んで描くだけ。試合の結果には一切影響しない。
 import { clamp, lerp } from '../core/util.js';
 import { BASES, HOME_POS, pathPoint, wallR } from '../game/field.js';
-import { pitchAt } from '../game/pitching.js';
+import { pitchAt, atBody } from '../game/pitching.js';
 import { SWING_LAG } from '../game/batting.js';
 import { sprite, UMP, UMP_UNI, MASCOT, MANAGER, OX as SX, OY as SY } from './sprites.js';
 import { buildStadium, BOARD, PX, W, H, bgX, bgY } from './stadium.js';
@@ -24,6 +24,7 @@ export class View {
   onEvent(e) {
     const m = this.m, b = m.play && m.play.ball;
     if (e.t === 'hit') { this.shake = e.q > 0.75 ? 0.22 : 0.08; this.burst(0, 0.6, 12, e.q > 0.75 ? 14 : 6, ['#ffffff', '#ffe060', '#ff9a40']); if (e.q > 0.82) this.pop('カキーン！', 0, 6, 12, '#ffe060'); }
+    if (e.t === 'hbp') { const s = m.plunked.bats === 'L' ? 3.3 : -3.3; this.shake = 0.12; this.burst(s, 0, 14, 8, ['#ffffff', '#ffe060']); this.pop('ゴツン！', s, 1, 40, '#ffb0a0'); }
     if (e.t === 'homerun') { this.cheer = 9; this.pop(`推定 ${e.dist}m`, 0, 10, 50, '#ffffff', true); this.fire = 6; }
     if (e.t === 'run') { this.cheer = Math.max(this.cheer, 2.4); this.confetti(0, 2, 26); }
     if (e.t === 'land' && b) this.dust(b.x, b.y, 5);
@@ -141,7 +142,9 @@ export class View {
       }
       if (live.kind === 'steal' && !m.afterK) this.batter(out, 'bat');
     } else if (st !== 'intro' && st !== 'change') {
-      const R = m.stealing ? m.previewRunners() : m.bases.map((ref, i) => ref && { p: ref.p, pos: i + 1.07 }).filter(Boolean);
+      const hurt = st === 'call' && m.stateT < 0.85 ? m.plunked : null; // 当たった直後はまだ打席にいる
+      if (hurt) this.batter(out, 'sad', hurt);
+      const R = m.stealing ? m.previewRunners() : m.bases.map((ref, i) => ref && { p: ref.p, pos: i + 1.07 }).filter(Boolean).filter(r => !(hurt && r.p === hurt));
       for (const r of R) runner(r.p, r.pos, 1, r.stealing && r.pos - Math.floor(r.pos) > 0.11 && st !== 'ready', { goal: 0 });
       if (!m.over && !(st === 'call' && m.next === 'batter')) {
         let pose = 'bat'; const s = m.swing;
@@ -160,7 +163,12 @@ export class View {
     out.push({ x: 22, y: 2.6, p: MASCOT, uni: h.team.uni, face: 'front', pose: this.cheer > 0 || Math.floor(t * 1.5) % 6 === 0 ? 'cheer' + (Math.floor(t * 5) % 2) : 'stand', role: 'coach' });
     out.push({ x: 26.5, y: 6.4, p: MANAGER, uni: h.team.uni, face: 'front', pose: bounce(1), role: 'coach' }, { x: -26.5, y: 6.4, p: { ...MANAGER, id: 'manager2', look: { ...MANAGER.look, coat: 'black' } }, uni: a.team.uni, face: 'front', pose: bounce(2), role: 'coach' });
   }
-  batter(out, pose) { const m = this.m, p = m.batterNow || m.batter, L = p.bats === 'L'; out.push({ x: L ? 3.3 : -3.3, y: -0.2, p, uni: m.off.team.uni, face: 'side', pose, flip: L, role: 'bat' }); }
+  batter(out, pose, who) {
+    const m = this.m, p = who || m.batterNow || m.batter, L = p.bats === 'L', q = m.pitch;
+    const back = !who && pose === 'bat' && m.state === 'flight' && !q.hbp && atBody(q, p.bats) ? clamp((m.flightT / q.T - 0.6) * 5, 0, 1) * 1.3 : 0; // 体に近い球はのけぞってよける
+    const x = 3.3 + back;
+    out.push({ x: L ? x : -x, y: -0.2, p, uni: m.off.team.uni, face: who ? 'front' : 'side', pose, flip: L, role: 'bat' });
+  }
 
   /** ストライクゾーンやカーソル（選手の下に敷くもの） */
   under() {}

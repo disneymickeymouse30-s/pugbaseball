@@ -17,6 +17,12 @@ export class MatchUI {
   start(m, opt) { this.m = m; this.opt = opt; this.mode = null; this.sig = ''; this.isig = ''; this.msg.textContent = ''; this.tip.textContent = ''; this.app.root.append(this.root); addEventListener('keydown', this.keys); this.update(); }
   stop() { this.root.remove(); removeEventListener('keydown', this.keys); this.m = null; }
 
+  /** 左上の表示が中央の投手に重ならない大きさまで縮める（ノッチや時計を避けて右へ寄るときに効く） */
+  fit() {
+    const W = this.root.clientWidth, cv = this.app.view.cv, w = Math.max(this.sb.offsetWidth, this.info.offsetWidth); if (!W || !w) return;
+    const s = clamp((W / 2 - 48 * (W / cv.width) - this.sb.offsetLeft) / w, 0.6, 1); this.root.style.setProperty('--fit', s.toFixed(3));
+  }
+
   // ───── ボタン ─────
   /** 押した瞬間に反応するボタン */
   act(label, cls, fn, key) { return h('button.act', { type: 'button', class: cls, on: { pointerdown: e => { e.preventDefault(); this.vib(8); fn(e); }, keydown: e => { if (e.key === 'Enter') fn(e); }, contextmenu: e => e.preventDefault() } }, h('b', {}, label), key && h('small', {}, key)); }
@@ -71,6 +77,7 @@ export class MatchUI {
   // ───── 表示 ─────
   update() {
     const m = this.m; if (!m) return; const mode = this.modeOf(); if (mode !== this.mode) this.setMode(mode);
+    const box = [this.root.clientWidth, this.sb.offsetWidth, this.info.offsetWidth, this.sb.offsetLeft].join(); if (box !== this.box) { this.box = box; this.fit(); }
     if (this.stealBtn && this.mode === 'bat') { const ok = m.canSteal() && !m.stealing && m.state !== 'flight'; if (this.stealBtn.disabled === ok) this.stealBtn.disabled = !ok; }
     if (m.derby) {
       const t = m.practice ? '練習' : Math.ceil(m.left), sig = [t, m.count, m.best].join(); if (sig === this.sig) return; this.sig = sig;
@@ -94,7 +101,7 @@ export class MatchUI {
     }
   }
   updateTip() {
-    const m = this.m; if (m.humanBats && (this.mode === 'bat' || this.mode === 'derby') && (m.practice || save.totals.games < 2)) this.tip.textContent = m.assist ? '輪がボールに重なって黄色になった瞬間にスイング！' : 'ボールがホームに来る直前にスイング！';
+    const m = this.m; if (m.humanBats && (this.mode === 'bat' || this.mode === 'derby') && (m.practice || save.totals.games < 2)) this.tip.textContent = m.assist ? '輪が黄色になった瞬間にスイング！' : 'ボールがホームに来る直前にスイング！';
     else if (this.mode === 'pitch' && save.totals.games < 2) this.tip.textContent = '球種 → コース → 投球！'; else if (this.mode === 'run' && save.totals.games < 2) this.tip.textContent = '走塁はオート。もう一つ狙うなら「進塁」'; else if (this.mode === 'field' && save.totals.games < 2) this.tip.textContent = '守備はオート。送球先を選ぶこともできるよ'; else this.tip.textContent = '';
   }
   toast(text, big) { this.msg.className = 'msg'; void this.msg.offsetWidth; this.msg.textContent = text; this.msg.className = 'msg show ' + (big ? 'large' : 'small'); }
@@ -109,7 +116,7 @@ export class MatchUI {
       case 'hit': se(e.q > 0.72 ? 'crack' : 'hit'); if (m.humanBats) this.vib(e.q > 0.72 ? 35 : 15); break;
       case 'tip': se('tip'); break; case 'strike': se('strike'); break; case 'ball': se('ball'); break; case 'land': se('bounce'); break; case 'wall': se('wall'); break;
       case 'catch': se('catch'); if (e.dive) { this.toast('ダイビングキャッチ！', true); se('cheerS'); } break; case 'throw': se('throw'); break; case 'error': se('error'); break; case 'out': se('out'); break; case 'steal': this.toast('走った！'); break;
-      case 'stolen': se('safe'); if (mine) se('cheerS'); break; case 'walk': se('safe'); break; case 'strikeout': se('out'); if (!m.humanBats) se('cheerS'); break;
+      case 'stolen': se('safe'); if (mine) se('cheerS'); break; case 'walk': se('safe'); break; case 'hbp': se('tip'); se('error'); if (mine) this.vib(60); break; case 'strikeout': se('out'); if (!m.humanBats) se('cheerS'); break;
       case 'homerun': this.toast('ホームラン！！', true); se('cheerL'); jingle('homerun', m.derby ? 'chance' : 'game'); this.vib([40, 40, 80]); break;
       case 'run': se('cheer'); break; case 'result': if (e.hit && e.hit < 4) se('safe'); break;
       case 'timing': { const a = Math.abs(e.e), t = e.e < 0 ? 'はやい' : 'おそい'; this.timing.className = 'timing'; void this.timing.offsetWidth; this.timing.textContent = a < 0.28 ? 'ジャスト！' : a < 0.6 ? `すこし${t}` : t; this.timing.className = 'timing show ' + (a < 0.28 ? 'just' : e.e < 0 ? 'early' : 'late'); break; }

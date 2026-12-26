@@ -27,6 +27,16 @@ test('三振・四球・ファウルのカウント', () => {
   const w = start(); w.bases = [ref(w, 1), ref(w, 2), ref(w, 3)]; w.walk(); assert.equal(w.off.score, 1, '満塁の四球は押し出し'); assert.ok(w.bases.every(Boolean));
   const x = start(); x.bases = [null, ref(x, 2), null]; x.walk(); assert.ok(x.bases[0] && x.bases[1] && !x.bases[2], '一塁が空いていれば二塁走者は動かない'); assert.equal(x.off.score, 0);
 });
+test('押し出しの表示は満塁のときだけ（点が入った直後でも）', () => {
+  const last = m => m.log.at(-1), m = start(); m.bases = [null, null, ref(m, 1)]; m.score(ref(m, 2), true); m.bases = [ref(m, 1), null, null]; m.walk(); assert.match(last(m), /：フォアボール$/); assert.equal(m.off.score, 1);
+  m.bases = [ref(m, 1), ref(m, 2), ref(m, 3)]; m.walk(); assert.match(last(m), /押し出しフォアボール/); assert.equal(m.off.score, 2); m.bases = [ref(m, 1), null, null]; m.walk(); assert.match(last(m), /：フォアボール$/);
+});
+test('死球：一塁へ進み打数に入らない。振れば空振り、満塁なら押し出し', () => {
+  const fly = (sw, bases = 0) => { const m = start(); for (let i = 0; i < bases; i++) m.bases[i] = ref(m, i + 1); const b = m.batter; m.balls = 1; m.pitch = { T: 0.7, x: -2.1, y: 0, type: 'straight', hbp: true }; m.flightT = 0.69; m.state = 'flight'; m.cpuSwing = null; m.swing = sw ? { kind: 'normal', at: 0.6, err: 0, e: 2, hit: null } : null; for (let i = 0; i < 6; i++) m.step(1 / 60); return [m, m.box[b.id], b]; };
+  const [m, l, b] = fly(false); assert.equal(m.bases[0].p.id, b.id); assert.deepEqual([l.pa, l.ab, l.hbp, l.bb], [1, 0, 1, 0]); assert.match(m.log.at(-1), /：デッドボール$/); assert.equal(m.sides[1].allowed, 1, '完全試合ではなくなる');
+  const [s, sl] = fly(true); assert.equal(s.strikes, 1); assert.equal(sl?.hbp || 0, 0); assert.equal(s.bases[0], null);
+  const [f, fl] = fly(false, 3); assert.equal(f.off.score, 1); assert.equal(fl.rbi, 1); assert.match(f.log.at(-1), /押し出しデッドボール/);
+});
 test('満塁ホームランで 4 点', () => {
   const m = start(); m.bases = [ref(m, 1), ref(m, 2), ref(m, 3)]; const b = m.batter; put(m, makeBall(0, 1, 1, 52, 32, 0), 32);
   assert.equal(m.off.score, 4); assert.deepEqual(m.bases, [null, null, null]); assert.equal(m.box[b.id].hr, 1); assert.equal(m.box[b.id].rbi, 4); assert.ok(m.lastPlay.slam);

@@ -1,11 +1,11 @@
 import { RNG } from '../core/util.js';
 import { HOME_POS, POS_NAME, BASES } from './field.js';
-import { throwPitch, inZone, PITCHES } from './pitching.js';
+import { throwPitch, inZone, plunks, PITCHES } from './pitching.js';
 import { contact, hitWindow, classify, SWING_LAG } from './batting.js';
 import { LivePlay } from './play.js';
 import { LEVELS, choosePitch, planSwing, offense, relief } from './ai.js';
 
-export const newLine = () => ({ g: 0, pa: 0, ab: 0, r: 0, h: 0, d: 0, t: 0, hr: 0, rbi: 0, bb: 0, k: 0, sb: 0, cs: 0, outs: 0, er: 0, ra: 0, ph: 0, pbb: 0, so: 0, np: 0, w: 0, l: 0, s: 0 });
+export const newLine = () => ({ g: 0, pa: 0, ab: 0, r: 0, h: 0, d: 0, t: 0, hr: 0, rbi: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, outs: 0, er: 0, ra: 0, ph: 0, pbb: 0, phb: 0, so: 0, np: 0, w: 0, l: 0, s: 0 });
 const WINDUP = 0.95, RELEASE_STEAL = 0.4;
 
 export class Match {
@@ -133,7 +133,7 @@ export class Match {
     this.emit({ t: 'batter', p: this.batter });
     this.toReady(0.9);
   }
-  toReady(t = 0.65) { this.stealing = false; this.swing = null; this.taking = false; this.play = null; this.pitch = null; this.set('ready', t); }
+  toReady(t = 0.65) { this.stealing = false; this.swing = null; this.taking = false; this.play = null; this.pitch = null; this.plunked = null; this.set('ready', t); }
 
   cpuPitch() { this.startWindup(choosePitch(this, this.human[this.half] ? this.lv : LEVELS.normal)); }
 
@@ -150,6 +150,7 @@ export class Match {
     const p = throwPitch(this.rng, s.pitcher.p, c.type, c.x, c.y, s.pitcher.energy, vsHuman ? this.lv.pitchSpeed : 0.97);
     s.pitcher.energy = Math.max(0, s.pitcher.energy - (100 / (34 + s.pitcher.p.stamina * 1.05)) * PITCHES[c.type].cost);
     this.line(s.pitcher.p, s.i).np++;
+    p.hbp = plunks(this.rng, p, this.batter.bats);
     this.pitch = p; this.flightT = 0; this.cpuSwing = this.humanBats ? null : planSwing(this, this.human[1 - this.half] ? this.lv : LEVELS.normal, p);
     this.set('flight'); this.emit({ t: 'pitch', type: c.type });
   }
@@ -168,6 +169,7 @@ export class Match {
     if (sw && sw.hit && this.flightT >= p.T + sw.err) return this.bat(sw);
     if (this.flightT < p.T + 0.04) return;
     if (sw && sw.hit) return;
+    if (p.hbp && !sw) return this.hitByPitch(); // 振っていたら死球にはならずストライク
     // 捕手のミットへ
     this.pitchNo++; this.lastT = p.T; this.lastType = p.type;
     this.emit({ t: 'mitt' });
@@ -232,11 +234,22 @@ export class Match {
 
   walk() {
     const b = this.line(this.batter, this.half), p = this.line(this.def.pitcher.p, this.def.i);
-    b.pa++; b.bb++; p.pbb++; this.def.allowed++;
+    b.pa++; b.bb++; p.pbb++;
+    this.emit({ t: 'walk' }); this.takeFirst('フォアボール');
+  }
+
+  hitByPitch() {
+    const b = this.line(this.batter, this.half), p = this.line(this.def.pitcher.p, this.def.i);
+    b.pa++; b.hbp++; p.phb++; this.pitchNo++; this.lastT = this.pitch.T; this.lastType = this.pitch.type;
+    this.plunked = this.batter; this.emit({ t: 'hbp' }); this.takeFirst('デッドボール');
+  }
+
+  /** 打者を一塁へ。詰まっている走者だけ押し出す */
+  takeFirst(name) {
+    const b = this.line(this.batter, this.half), forced = this.bases.every(Boolean); this.def.allowed++;
     const ref = this.runner(this.batter); let [x, y, z] = this.bases;
-    this.emit({ t: 'walk' });
     if (x) { if (y) { if (z) { b.rbi++; this.score(z, true); } z = y; } y = x; } x = ref;
-    this.bases = [x, y, z]; this.say(this.lastRunText ? '押し出しフォアボール！' : 'フォアボール'); this.lastRunText = false;
+    this.bases = [x, y, z]; this.say(forced ? `押し出し${name}！` : name);
     this.endPa();
   }
 
@@ -245,7 +258,6 @@ export class Match {
   score(ref, earned) {
     this.off.score++; this.off.line[this.inning - 1]++; this.line(ref.p, this.half).r++;
     ref.pitLine.ra++; if (earned && !ref.free) ref.pitLine.er++; ref.pit.runs++;
-    this.lastRunText = true;
     const o = this.off, d = this.def;
     if (o.score === d.score) this.cand = null;
     else if (o.score === d.score + 1) this.cand = { side: this.half, w: o.pitcher.p, l: ref.pit.p };
@@ -267,7 +279,6 @@ export class Match {
     const nb = [null, null, null];
     for (const r of pl.r) if (!r.out && !r.scored) { const b = Math.max(1, Math.min(3, Math.round(r.pos))), k = [b, b - 1, b + 1, b - 2, b + 2].find(i => i >= 1 && i <= 3 && !nb[i - 1]); nb[k - 1] = r.ref; }
     this.bases = nb; if (pl.voided) this.off.left = (this.off.left || 0) + pl.voided; // 無効になった走者は残塁
-    this.lastRunText = false;
     for (const x of runs) this.score(x.r.ref, !pl.errors);
     if (steal) {
       for (const r of pl.r) if (r.steal) { const l = this.line(r.p, this.half); if (r.out) l.cs++; else l.sb++; }
@@ -349,7 +360,7 @@ export class Match {
     const full = this.inning >= this.innings;
     this.perfect = this.sides.map((s, i) => full && this.winner === i && s.allowed === 0 && s.errors === 0);
     this.noHit = this.sides.map((s, i) => full && this.winner === i && s.hitsAllowed === 0);
-    const pts = l => l.h * 2 + l.d * 1.5 + l.t * 3 + l.hr * 5 + l.rbi * 2.5 + l.r + l.sb + l.bb * 0.7 + l.outs * 0.45 + l.so * 0.6 - l.er * 2 + (l.w ? 3 : 0);
+    const pts = l => l.h * 2 + l.d * 1.5 + l.t * 3 + l.hr * 5 + l.rbi * 2.5 + l.r + l.sb + (l.bb + l.hbp) * 0.7 + l.outs * 0.45 + l.so * 0.6 - l.er * 2 + (l.w ? 3 : 0);
     const c = Object.values(this.box).filter(l => this.winner < 0 || l.side === this.winner);
     this.mvp = c.reduce((x, y) => (pts(y) > pts(x) ? y : x));
     this.emit({ t: 'end', winner: this.winner });

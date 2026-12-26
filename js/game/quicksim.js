@@ -22,7 +22,7 @@ export function quickSim(rng, teams, innings, extra = 3) {
         const me = { p: b, pit: q }; L.pa++; d.tired += 3.7; P.np += 4;
         const pBB = clamp(0.062 - (q.control - 56) * 0.0013 + tire * 0.03, 0.015, 0.2), pK = clamp(0.145 - (b.meet - 52) * 0.0023 + stuff * 0.0032, 0.03, 0.5), pHR = clamp(0.0135 + (b.power - 52) * 0.00105 - stuff * 0.0005, 0.001, 0.12);
         const r = rng.next();
-        if (r < pBB) { L.bb++; P.pbb++; const [x, y, z] = bases; if (x && y && z) run(z, b); bases = [me, x || y, x && y ? y : z]; if (x && y) bases[1] = x; continue; }
+        if (r < pBB) { if (rng.chance(0.1)) { L.hbp++; P.phb++; } else { L.bb++; P.pbb++; } const [x, y, z] = bases; if (x && y && z) run(z, b); bases = [me, x || y, x && y ? y : z]; if (x && y) bases[1] = x; continue; }
         L.ab++;
         if (r < pBB + pK) { L.k++; P.so++; P.outs++; outs++; continue; }
         if (r < pBB + pK + pHR) { L.h++; L.hr++; P.ph++; bases.forEach(x => x && run(x, b)); run(me, b); bases = [null, null, null]; continue; }
