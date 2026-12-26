@@ -34,6 +34,13 @@ const tests = {
     await p.evaluate(() => pugStadium.screens.settings()); await p.locator('.opt', { hasText: 'レトロ' }).tap(); await p.waitForFunction(() => !pugStadium.cg && !document.getElementById('gl')); await p.waitForSelector('.setlist'); ok(await p.evaluate(() => { const v = pugStadium.view; v.draw(); return v.g.getImageData(400, 300, 1, 1).data[3] === 255 && !document.documentElement.classList.contains('three'); }), 'レトロに切り替わる');
     await p.locator('.opt', { hasText: '3D' }).tap(); await p.waitForFunction(() => pugStadium.cg && document.getElementById('gl')); ok(await p.evaluate(() => JSON.parse(localStorage['pugstadium.save.v1']).settings.gfx === '3d'), '3D に戻せて、設定が残る');
   },
+  '3D とレトロ：カウントと走者の表示': async () => {
+    for (const gfx of ['3d', 'retro']) {
+      const [p, c] = await open({ deviceScaleFactor: 1 }, { settings: { innings: 3, gfx } }); await p.evaluate(() => { const a = pugStadium; a.screens.go('open', { me: 'kuro', op: 'carp', first: 1 }); a.paused = true; }); // 点灯と消灯の色が実際に違うこと
+      const lit = await p.evaluate(() => { const a = pugStadium, m = a.match, bg = s => [...document.querySelectorAll(s)].map(e => getComputedStyle(e).backgroundColor), look = () => { a.ui.update(); return [...bg('.lamp i'), ...bg('.dia i')]; }; const off = look(); m.balls = 2; m.strikes = 1; m.outs = 1; m.bases = [m.off.lineup?.[0] || {}, null, {}]; const on = look(); return on.map((x, i) => (x !== off[i] ? 1 : 0)).join(''); });
+      ok(lit === '1101010011', `カウントと走者が点灯する（${gfx} ${lit}）`); if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/lamp-${gfx}.png` }); await c.close();
+    }
+  },
   '3D が使えない端末': async () => {
     const [p] = await open({}, { settings: { innings: 3, gfx: '3d' } }); await p.addInitScript(() => { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : f.call(this, t, ...a); }; }); await p.reload(); await p.waitForFunction(() => window.pugStadium); await p.waitForSelector('#boot', { state: 'detached' }); ok(await p.evaluate(() => !pugStadium.cg && !document.getElementById('gl') && !!document.querySelector('.press')), 'WebGL がなければドット絵で動く');
     const c = await b.newContext({ serviceWorkers: 'block' }), q = await c.newPage(); await q.route('**/vendor/*', r => r.abort()); await q.goto(URL_); await q.waitForSelector('#boot', { state: 'detached' }); ok(await q.evaluate(() => !pugStadium.cg && !document.getElementById('boot-btn')), '3D の部品が届かなくてもドット絵で動く');
