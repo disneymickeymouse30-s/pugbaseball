@@ -66,7 +66,7 @@ export class Screens {
     const info = h('div.panel.side'), vs = h('div.vs'), grid = this.teamGrid(c.me, id => { c[c.pick] = id; if (c.me === c.op) c.op = TEAMS.find(t => t.id !== c.me).id; draw(); }, () => (c.pick === 'op' ? c.me : null));
     const draw = () => { info.replaceChildren(this.teamInfo(c[c.pick])); vs.replaceChildren(...[['me', 'あなた'], ['op', 'あいて']].map(([k, l]) => h('button.vsb', { type: 'button', class: c.pick === k ? 'on' : '', on: { click: () => { se('tap'); c.pick = k; grid.redraw(c[k]); draw(); } } }, h('small', {}, ex && c.watch && k === 'me' ? '先攻側' : l), emb(c[k], 2), h('b', {}, T(c[k]).name)))); }; this.redraw = draw; draw();
     const opts = h('div.opts', {}, h('div', {}, h('small', {}, 'イニング'), choice(INN, S.innings, v => { S.innings = v; persist(); }, 'イニング')), h('div', {}, h('small', {}, 'つよさ'), choice(LV, S.level, v => { S.level = v; persist(); }, 'つよさ')), h('div', {}, h('small', {}, '時間帯'), choice(TIME, S.time, v => { S.time = v; persist(); }, '時間帯')), h('div', {}, h('small', {}, '順番'), choice([[0, '先攻'], [1, '後攻']], 0, v => (c.first = v), '順番'))), how = ex && h('div.row', {}, choice([[false, '自分で操作'], [true, 'CPU同士を観戦']], false, v => { c.watch = v; draw(); }, 'あそびかた'));
-    this.show(ex ? 'エキシビション' : 'オープン戦', [h('div.col.grow', {}, vs, grid, how), info], { back: () => this.menu(), cls: 'split', foot: [opts, btn('試合開始！', () => this.go(mode, c), 'gold')] });
+    this.show(ex ? 'エキシビション' : 'オープン戦', [h('div.col.grow', {}, vs, grid, how), info], { back: () => this.menu(), cls: 'split pick', foot: [opts, btn('試合開始！', () => this.go(mode, c), 'gold')] });
   }
   go(mode, c) {
     if (!c.watch) { save.favTeam = c.me; persist(); }
@@ -108,7 +108,7 @@ export class Screens {
   leagueNew() {
     const S = save.settings, c = { t: save.favTeam, r: 1 }, info = h('div.panel.side'), draw = () => info.replaceChildren(this.teamInfo(c.t)); this.redraw = draw; draw();
     const opts = h('div.opts', {}, h('div', {}, h('small', {}, '試合数'), choice([[1, '11試合'], [2, '22試合'], [3, '33試合']], 1, v => (c.r = v), '試合数')), h('div', {}, h('small', {}, 'イニング'), choice(INN, S.innings, v => { S.innings = v; persist(); }, 'イニング')), h('div', {}, h('small', {}, 'つよさ'), choice(LV, S.level, v => { S.level = v; persist(); }, 'つよさ')));
-    this.show('ペナントレース', [h('div.col.grow', {}, h('p.lead', {}, '全12球団が総当たりで戦うリーグ戦。勝率1位が優勝！'), this.teamGrid(c.t, id => { c.t = id; draw(); })), info], { back: () => this.menu(), cls: 'split', foot: [opts, btn('開幕！', () => { save.favTeam = c.t; P.newLeague(c.t, c.r, S.innings, S.level); this.league(); }, 'gold')] });
+    this.show('ペナントレース', [h('div.col.grow', {}, h('p.lead', {}, '全12球団が総当たりで戦うリーグ戦。勝率1位が優勝！'), this.teamGrid(c.t, id => { c.t = id; draw(); })), info], { back: () => this.menu(), cls: 'split pick', foot: [opts, btn('開幕！', () => { save.favTeam = c.t; P.newLeague(c.t, c.r, S.innings, S.level); this.league(); }, 'gold')] });
   }
   leaguePlay() {
     const L = save.league, g = P.leagueGame(), side = g.indexOf(L.teamId), teams = g.map(id => (id === L.teamId ? P.myTeam(id, L.day) : buildTeam(id, { starter: L.day }))); clash(teams[side], teams[1 - side]);
@@ -127,7 +127,7 @@ export class Screens {
   cupNew() {
     const S = save.settings, c = { t: save.favTeam }, info = h('div.panel.side'), draw = () => info.replaceChildren(this.teamInfo(c.t)); this.redraw = draw; draw();
     const opts = h('div.opts', {}, h('div', {}, h('small', {}, 'イニング'), choice(INN, S.innings, v => { S.innings = v; persist(); }, 'イニング')), h('div', {}, h('small', {}, 'つよさ'), choice(LV, S.level, v => { S.level = v; persist(); }, 'つよさ')));
-    this.show('トーナメント', [h('div.col.grow', {}, h('p.lead', {}, '4回勝てば優勝。同点なら延長タイブレークで必ず決着！'), this.teamGrid(c.t, id => { c.t = id; draw(); })), info], { back: () => this.menu(), cls: 'split', foot: [opts, btn('抽選して出場！', () => { save.favTeam = c.t; P.newCup(c.t, S.innings, S.level); this.cup(); }, 'gold')] });
+    this.show('トーナメント', [h('div.col.grow', {}, h('p.lead', {}, '4回勝てば優勝。同点なら延長タイブレークで必ず決着！'), this.teamGrid(c.t, id => { c.t = id; draw(); })), info], { back: () => this.menu(), cls: 'split pick', foot: [opts, btn('抽選して出場！', () => { save.favTeam = c.t; P.newCup(c.t, S.innings, S.level); this.cup(); }, 'gold')] });
   }
   cupPlay(o) {
     const C = save.cup, side = C.round % 2, me = P.myTeam(C.teamId, C.round), op = buildTeam(o, { starter: C.round }); clash(me, op);
@@ -189,7 +189,7 @@ export class Screens {
   }
   teams() {
     let cur = save.favTeam; const info = h('div.panel.side'), draw = () => info.replaceChildren(this.teamInfo(cur), h('p', {}, `この球団に勝った数：${save.beat[cur] || 0}`)); this.redraw = draw; draw();
-    this.show('球団図鑑', [h('div.col.grow', {}, this.teamGrid(cur, id => { cur = id; draw(); }), h('p.lead', {}, `勝ったことのある球団 ${Object.keys(save.beat).length}/12`)), info], { back: () => this.menu(), cls: 'split' });
+    this.show('球団図鑑', [h('div.col.grow', {}, this.teamGrid(cur, id => { cur = id; draw(); }), h('p.lead', {}, `勝ったことのある球団 ${Object.keys(save.beat).length}/12`)), info], { back: () => this.menu(), cls: 'split pick' });
   }
 
   // ───── 記録・トロフィー ─────
@@ -208,7 +208,7 @@ export class Screens {
       ['打つ', [s(F, bu, 'front', 'wind1'), s(B, u, 'side', 'swing2', 'bat')], ['ボールがホームに来た瞬間に「スイング」。', 'アシストONなら、ちぢむ輪が黄色になったときがベスト！', '早いと引っ張り、遅いと流し方向へ飛びます。']],
       ['打ち方を使い分ける', [s(B, u, 'side', 'bat', 'bat'), s(B, u, 'side', 'bunt', 'bat')], ['「強振」はホームランが出やすいけれど、当たりにくい。', '「バント」は走者を進めたいときに。', 'ボール球は「見送り」。4つでフォアボール！']],
       ['走る', [s(B, u, 'side', 'run0', 'run'), s(B, u, 'side', 'run2', 'run')], ['走塁は自動です。', '「進塁」でもう一つ先の塁へ、「帰塁」で戻ります。', '投球の前に「盗塁」を押すと、投球と同時にスタート。']],
-      ['投げる', [s(F, bu, 'front', 'wind2'), s(F, bu, 'front', 'throw')], ['左で球種、右のマスでコースを選んで「投球」。', '★は得意球。すみをねらうと打たれにくい。', 'スタミナが減ったら、ポーズから投手交代！']],
+      ['投げる', [s(F, bu, 'front', 'wind2'), s(F, bu, 'front', 'throw')], ['球種をえらび、マスでコースを決めて「投球」。', '★は得意球。すみをねらうと打たれにくい。', 'スタミナが減ったら、ポーズから投手交代！']],
       ['守る', [s(F, bu, 'side', 'dive'), s(F, bu, 'side', 'catch')], ['捕球もベースカバーも自動。送球先も自動で選びます。', '自分で決めたいときは、塁のボタンを先に押しておこう。']],
       ['ルールと、強くなる方法', [pic(portrait(B, u, 'happy'), 7), pic(sprite(MASCOT, u, 'front', 'cheer1'), 7)], ['3アウトで攻守交代。同点なら延長戦（最大3回）。', '試合をすると選手がレベルアップし、「ほね」がもらえます。', 'ほね100本で、新しいパグをスカウト！']]];
     const [t, pics, text] = pages[i], last = i === pages.length - 1;
@@ -219,7 +219,7 @@ export class Screens {
   settings() {
     const S = save.settings, row = (l, c, d) => h('div.set', {}, h('span', {}, l, d && h('small', {}, d)), c), on = [[true, 'ON'], [false, 'OFF']], set = k => v => { S[k] = v; persist(); volume(S); };
     const vol = [[0, '切'], [0.3, '小'], [0.6, '中'], [1, '大']], near = v => vol.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
-    this.show('設定', h('div.panel.scroll.grow.setlist', {}, row('打撃アシスト', choice(on, S.assist, set('assist'), '打撃アシスト'), 'タイミングの輪を表示し、当たりやすくする'), row('送球オート', choice(on, S.autoThrow, set('autoThrow'), '送球オート'), 'OFFにすると自分で送球先を選ぶ'), row('投球おまかせ', choice(on, S.autoPitch, set('autoPitch'), '投球おまかせ'), 'CPUが代わりに投げてくれる'), row('テンポを速く', choice(on, S.fast, set('fast'), 'テンポを速く'), '投球中以外を早送り'), row('BGM', choice(vol, near(S.bgm), set('bgm'), 'BGM')), row('効果音', choice(vol, near(S.se), v => { set('se')(v); se('crack'); }, '効果音')),
+    this.show('設定', h('div.panel.scroll.grow.setlist', {}, row('打撃アシスト', choice(on, S.assist, set('assist'), '打撃アシスト'), 'タイミングの輪を表示し、当たりやすくする'), row('送球オート', choice(on, S.autoThrow, set('autoThrow'), '送球オート'), 'OFFにすると自分で送球先を選ぶ'), row('投球おまかせ', choice(on, S.autoPitch, set('autoPitch'), '投球おまかせ'), 'CPUが代わりに投げてくれる'), row('テンポを速く', choice(on, S.fast, set('fast'), 'テンポを速く'), '投球中以外を早送り'), row('縦持ちのときは縦画面', choice(on, S.tall, v => { set('tall')(v); this.app.resize(); }, '縦持ちのときは縦画面'), 'OFFにすると、縦持ちでも横画面を回して表示'), row('BGM', choice(vol, near(S.bgm), set('bgm'), 'BGM')), row('効果音', choice(vol, near(S.se), v => { set('se')(v); se('crack'); }, '効果音')),
       row('セーブデータ', h('div.row', {}, btn('書き出す', () => { const a = h('a', { href: URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' })), download: 'pugstadium-save.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'small'), btn('読み込む', () => { const f = h('input', { type: 'file', accept: '.json,application/json' }); f.onchange = async () => { try { importSave(await f.files[0].text()); volume(save.settings); this.settings(); this.flash('読み込みました'); } catch { this.flash('読み込めないファイルです'); } }; f.click(); }, 'small'), btn('消す', async () => { if ((await dialog(this.app.root, 'ぜんぶ消しますか？', '選手の成長・記録・スカウトしたパグがすべて消えます。元に戻せません。', [['n', 'やめる'], ['y', '消す', 'red']])) === 'y') { reset(); volume(save.settings); this.title(); } }, 'small red')))), { back: () => this.menu() });
   }
   flash(t) { const e = h('div.flash', { role: 'status' }, t); this.app.root.append(e); setTimeout(() => e.remove(), 2400); }

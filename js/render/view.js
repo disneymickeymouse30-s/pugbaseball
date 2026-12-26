@@ -12,12 +12,18 @@ const FONT = "'DotGothic16', monospace";
 export class View {
   constructor(canvas) { this.cv = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.cam = { x: 0, y: 6.8, z: 3 }; this.t = 0; this.parts = []; this.cheer = 0; this.shake = 0; this.pops = []; this.trail = []; }
 
-  resize(aspect) { this.cv.height = 540; this.cv.width = Math.round(540 * clamp(aspect, 1.2, 2.4)); }
+  resize(aspect, tall) {
+    this.tall = null;
+    if (tall) { this.cv.width = 540; this.cv.height = Math.round(540 / clamp(aspect, 1 / 2.4, 1)); this.band(0.12, 0.72); return; }
+    this.cv.height = 540; this.cv.width = Math.round(540 * clamp(aspect, 1.2, 2.4));
+  }
+  /** 縦画面で、得点表示とボタンにはさまれた見える範囲（画面の高さに対する割合） */
+  band(top, bot) { const H = this.cv.height; this.tall = { top: top * H, bot: Math.max(bot, top + 0.2) * H }; }
 
   setMatch(m, opt = {}) {
     this.m = m; this.opt = opt; const time = opt.time || 'day', key = [time, m.sides[0].team.id, m.sides[1].team.id].join();
     if (this.key !== key) { this.key = key; this.st = buildStadium(time, opt.homeTeam, opt.awayTeam); }
-    this.night = time === 'night'; this.cam = { x: 0, y: 6.8, z: 3 }; this.parts = []; this.pops = []; this.cheer = 0; this.trail = []; this.attract = opt.attract;
+    this.night = time === 'night'; this.cam = { x: 0, y: 6.8, z: this.tall ? 2.4 : 3 }; this.parts = []; this.pops = []; this.cheer = 0; this.trail = []; this.attract = opt.attract;
   }
 
   // ───── 演出の入口 ─────
@@ -62,12 +68,18 @@ export class View {
     } else if (pl) { ty = 19; tz = 2.2; }
     if (m.state === 'intro' || m.state === 'change' || m.state === 'over') { ty = 30; tz = 1.6; k = 1.6; }
     if (this.attract && !pl) { tz = 2.3; ty = 15; }
+    if (this.tall) { // 横幅がせまいぶん、投手から捕手までが見える範囲にちょうど入る大きさにする
+      const { top, bot } = this.tall, H = this.cv.height, room = bot - top;
+      if (!pl && ty === 6.8) { tz = clamp(room / 148, 2, 3.6); ty = (top + (room - 148 * tz) / 2 + 133 * tz - H / 2) / (PX * tz); }
+      else { tz = Math.max(tz * 0.76, H / (175 * PX) + 0.005); ty += ((top + bot) / 2 - H / 2) / (PX * tz); }
+    }
     const e = 1 - Math.exp(-k * dt), c = this.cam;
     c.z = lerp(c.z, tz, e); if (Math.abs(c.z - tz) < 0.004) c.z = tz;
+    if (this.tall) c.z = Math.max(c.z, this.cv.height / (175 * PX) + 0.005);
     const hw = this.cv.width / 2 / c.z / PX, hh = this.cv.height / 2 / c.z / PX;
     tx = clamp(tx, -103 + hw, 103 - hw); ty = clamp(ty, -31 + hh, 144 - hh);
     if (103 - hw < 0) tx = 0;
-    c.x = lerp(c.x, tx, e); c.y = lerp(c.y, ty, e);
+    c.x = lerp(c.x, tx, e); c.y = lerp(c.y, ty, e); if (this.tall) c.y = clamp(c.y, -31 + hh, 144 - hh); // 動いている途中も球場の外を映さない
   }
 
   // ───── 描画 ─────
@@ -215,7 +227,7 @@ export class View {
   }
 
   radar() {
-    const m = this.m, g = this.g, pl = m.play, R = 122, x0 = this.cv.width - R - (this.opt.inset || 14), y0 = 78, k = R / 172, X = x => x0 + R / 2 + x * k, Y = y => y0 + R - 13 - y * k;
+    const m = this.m, g = this.g, pl = m.play, R = 122, x0 = this.cv.width - R - (this.opt.inset || 14), y0 = this.tall ? this.tall.top + 10 : 78, k = R / 172, X = x => x0 + R / 2 + x * k, Y = y => y0 + R - 13 - y * k;
     g.fillStyle = 'rgba(16,28,30,.62)'; g.fillRect(x0, y0, R, R - 12); g.strokeStyle = '#fff8e0'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(0), Y(0));
     for (let a = -45; a <= 45; a += 6) { const t = (a * Math.PI) / 180, w = wallR(t); g.lineTo(X(w * Math.sin(t)), Y(w * Math.cos(t))); } g.lineTo(X(0), Y(0)); g.stroke();
     g.beginPath(); BASES.forEach((b, i) => (i ? g.lineTo(X(b[0]), Y(b[1])) : g.moveTo(X(0), Y(0)))); g.stroke();

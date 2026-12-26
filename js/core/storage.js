@@ -1,7 +1,7 @@
 const KEY = 'pugstadium.save.v1';
 export const DEFAULTS = () => ({
   v: 1, seenTutorial: false, favTeam: 'fawn', bones: 0,
-  settings: { bgm: 0.6, se: 0.8, assist: true, autoThrow: true, autoPitch: false, level: 'easy', innings: 3, time: 'day', fast: false },
+  settings: { bgm: 0.6, se: 0.8, assist: true, autoThrow: true, autoPitch: false, level: 'easy', innings: 3, time: 'day', fast: false, tall: true },
   growth: {}, career: {}, owned: [], met: {}, teamRec: {}, beat: {}, uni: {}, gold: [], lineups: {}, trophies: {},
   totals: { games: 0, w: 0, l: 0, d: 0, hr: 0, slam: 0, sb: 0, so: 0, dp: 0, streak: 0, bestStreak: 0, scouts: 0, cups: 0, leagues: 0, derbyPlays: 0 },
   derby: { best: 0, dist: 0, who: null }, perfects: [], nohits: [], awards: [], league: null, cup: null,

@@ -21,13 +21,15 @@ class App {
   }
 
   measure() { const d = document.documentElement; return [innerWidth || d.clientWidth, innerHeight || d.clientHeight]; }
-  /** 縦持ちのときは画面全体を 90 度回して横画面のまま遊べるようにする */
+  /** 縦持ちなら縦画面用の配置（tall）。設定で切ると、画面全体を 90 度回して横画面のまま遊べる（rot） */
   resize() {
     const [w, ht] = this.size = this.measure(); if (!w || !ht) return; // まだ大きさが決まっていない。frame() が決まりしだい呼び直す
-    const touch = matchMedia('(pointer:coarse)').matches, rot = ht > w * 1.05 && (touch || w < 700); this.rot = rot;
-    const W = rot ? ht : w, H = rot ? w : ht; document.documentElement.classList.toggle('rot', rot); document.documentElement.classList.toggle('narrow', W / H < 2.12);
-    this.root.style.width = W + 'px'; this.root.style.height = H + 'px'; document.documentElement.style.fontSize = Math.max(10, Math.min(30, Math.min(H / 24.4, W / 45))) + 'px';
-    this.view.resize(W / H); this.view.opt && (this.view.opt.inset = this.inset());
+    const touch = matchMedia('(pointer:coarse)').matches, portrait = ht > w * 1.05 && (touch || w < 700), tall = portrait && save.settings.tall, rot = portrait && !tall; this.rot = rot;
+    if (this.tall !== undefined && this.tall !== tall && this.match && !this.attract) this.freeze = 0.8; // 傾けた瞬間の投球を見逃さないよう一息おく
+    this.tall = tall;
+    const W = rot ? ht : w, H = rot ? w : ht; document.documentElement.classList.toggle('rot', rot); document.documentElement.classList.toggle('narrow', !tall && W / H < 2.12); document.documentElement.classList.toggle('tall', tall);
+    this.root.style.width = W + 'px'; this.root.style.height = H + 'px'; document.documentElement.style.fontSize = Math.max(10, Math.min(30, tall ? Math.min(W / 25, H / 38) : Math.min(H / 24.4, W / 45))) + 'px';
+    this.view.resize(W / H, tall); this.ui.fit(); this.view.opt && (this.view.opt.inset = this.inset());
   }
   inset() { const s = getComputedStyle(this.root).paddingRight; return 14 + (parseFloat(s) || 0) * (540 / (this.root.clientHeight || 540)); }
   /** 要素内の位置 0..1（回転を考慮） */

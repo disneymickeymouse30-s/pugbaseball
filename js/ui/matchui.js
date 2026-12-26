@@ -20,6 +20,11 @@ export class MatchUI {
   /** 左上の表示が中央の投手に重ならない大きさまで縮める（ノッチや時計を避けて右へ寄るときに効く） */
   fit() {
     const W = this.root.clientWidth, cv = this.app.view.cv, w = Math.max(this.sb.offsetWidth, this.info.offsetWidth); if (!W || !w) return;
+    if (this.app.tall) { // 縦画面：ポーズボタンの手前まで。表示の下からボタンの上までをカメラに伝える
+      const H = this.root.clientHeight, rem = this.root.querySelector('.pausebtn').offsetWidth / 2.9, p = this.root.querySelector('.pausebtn').offsetLeft;
+      this.root.style.setProperty('--fit', clamp((p - this.sb.offsetLeft - rem * 0.7) / this.sb.offsetWidth, 0.5, 1).toFixed(3));
+      const foot = H - this.right.offsetTop - this.right.offsetHeight, low = this.m?.derby ? this.sb : this.info; this.app.view.band((low.offsetTop + low.offsetHeight + rem * 0.3) / H, 1 - (rem * 13 + foot) / H); return;
+    }
     const s = clamp((W / 2 - 48 * (W / cv.width) - this.sb.offsetLeft) / w, 0.6, 1); this.root.style.setProperty('--fit', s.toFixed(3));
   }
 
@@ -37,7 +42,7 @@ export class MatchUI {
     return 'none';
   }
   setMode(mode) {
-    this.mode = mode; this.since = performance.now(); const L = [], R = [], c = (t, a) => () => this.cmd(t, a), pc = matchMedia('(hover:hover) and (pointer:fine)').matches, k = s => (pc ? s : null);
+    this.mode = mode; this.root.dataset.mode = mode; this.since = performance.now(); const L = [], R = [], c = (t, a) => () => this.cmd(t, a), pc = matchMedia('(hover:hover) and (pointer:fine)').matches, k = s => (pc ? s : null);
     // 直前のボタン連打が別の操作に化けないよう、切り替え直後は少しだけ受け付けない
     const guard = f => () => { if (performance.now() - this.since > 420) f(); };
     if (mode === 'bat' || mode === 'derby') {
@@ -77,7 +82,7 @@ export class MatchUI {
   // ───── 表示 ─────
   update() {
     const m = this.m; if (!m) return; const mode = this.modeOf(); if (mode !== this.mode) this.setMode(mode);
-    const box = [this.root.clientWidth, this.sb.offsetWidth, this.info.offsetWidth, this.sb.offsetLeft].join(); if (box !== this.box) { this.box = box; this.fit(); }
+    const box = [this.root.clientWidth, this.sb.offsetWidth, this.info.offsetWidth, this.sb.offsetLeft, this.root.clientHeight, this.info.offsetHeight, this.app.tall].join(); if (box !== this.box) { this.box = box; this.fit(); }
     if (this.stealBtn && this.mode === 'bat') { const ok = m.canSteal() && !m.stealing && m.state !== 'flight'; if (this.stealBtn.disabled === ok) this.stealBtn.disabled = !ok; }
     if (m.derby) {
       const t = m.practice ? '練習' : Math.ceil(m.left), sig = [t, m.count, m.best].join(); if (sig === this.sig) return; this.sig = sig;
@@ -104,7 +109,7 @@ export class MatchUI {
     const m = this.m; if (m.humanBats && (this.mode === 'bat' || this.mode === 'derby') && (m.practice || save.totals.games < 2)) this.tip.textContent = m.assist ? '輪が黄色になった瞬間にスイング！' : 'ボールがホームに来る直前にスイング！';
     else if (this.mode === 'pitch' && save.totals.games < 2) this.tip.textContent = '球種 → コース → 投球！'; else if (this.mode === 'run' && save.totals.games < 2) this.tip.textContent = '走塁はオート。もう一つ狙うなら「進塁」'; else if (this.mode === 'field' && save.totals.games < 2) this.tip.textContent = '守備はオート。送球先を選ぶこともできるよ'; else this.tip.textContent = '';
   }
-  toast(text, big) { this.msg.className = 'msg'; void this.msg.offsetWidth; this.msg.textContent = text; this.msg.className = 'msg show ' + (big ? 'large' : 'small'); }
+  toast(text, big) { this.msg.className = 'msg'; void this.msg.offsetWidth; this.msg.textContent = text; this.msg.className = 'msg show ' + (big ? 'large' : 'small') + (text.length > 9 ? ' long' : ''); }
 
   onEvent(e) {
     const m = this.m, mine = m.humanBats || m.derby;
@@ -131,7 +136,7 @@ export class MatchUI {
     const items = [['go', 'つづける', 'gold']];
     if (!m.derby && m.humanFields && m.state === 'ready' && m.def.pen.length) items.unshift(['pit', '投手交代']); if (!m.derby && m.humanBats && m.state === 'ready' && !m.pitchNo && m.off.bench.length) items.unshift(['ph', '代打']);
     items.unshift(['quit', m.derby ? 'やめる' : '試合をやめる', 'back']);
-    const body = h('div.setlist', {}, sw('assist', '打撃アシスト（タイミングの輪・当たりやすさ）', v => (m.assist = v)), !m.derby && sw('autoThrow', '送球オート', v => { m.autoThrow = v; }), !m.derby && sw('autoPitch', '投球おまかせ', v => { m.autoPitch = v; this.mode = null; }), sw('fast', 'テンポを速く', () => { }), h('label.set', {}, h('span', {}, '音'), choice([[1, 'ON'], [0, 'OFF']], S.bgm || S.se ? 1 : 0, v => { S.bgm = v ? 0.6 : 0; S.se = v ? 0.8 : 0; volume(S); persist(); }, '音')));
+    const body = h('div.setlist', {}, sw('assist', '打撃アシスト（タイミングの輪・当たりやすさ）', v => (m.assist = v)), !m.derby && sw('autoThrow', '送球オート', v => { m.autoThrow = v; }), !m.derby && sw('autoPitch', '投球おまかせ', v => { m.autoPitch = v; this.mode = null; }), sw('fast', 'テンポを速く', () => { }), sw('tall', '縦持ちのときは縦画面', () => this.app.resize()), h('label.set', {}, h('span', {}, '音'), choice([[1, 'ON'], [0, 'OFF']], S.bgm || S.se ? 1 : 0, v => { S.bgm = v ? 0.6 : 0; S.se = v ? 0.8 : 0; volume(S); persist(); }, '音')));
     const r = await dialog(this.app.root, 'ポーズ', body, items);
     if (r === 'quit') { const y = await dialog(this.app.root, 'やめますか？', 'この試合の記録は残りません。', [['no', 'つづける'], ['yes', 'やめる', 'red']]); this.app.paused = false; if (y === 'yes') this.opt.onQuit(); return; }
     if (r === 'pit' || r === 'ph') {
