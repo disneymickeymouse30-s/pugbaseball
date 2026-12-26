@@ -1,6 +1,6 @@
 // オフライン対応。ファイルを変えたら `node tools/build-sw.mjs` で一覧と版番号を作り直す。
 /* BUILD */
-const VERSION = '255317b101';
+const VERSION = '06db394150';
 const FILES = [
   "./",
   "css/style.css",

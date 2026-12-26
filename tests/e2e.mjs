@@ -41,6 +41,15 @@ const tests = {
       ok(lit === '1101010011', `カウントと走者が点灯する（${gfx} ${lit}）`); if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/lamp-${gfx}.png` }); await c.close();
     }
   },
+  'ホーム画面起動：下の帯まで絵を広げる': async () => {
+    const at = async (ext, tall) => {
+      const c = await b.newContext({ viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), p = await c.newPage(); p.setDefaultTimeout(30000);
+      await p.addInitScript(([ext, tall, gfx]) => { Object.defineProperty(window, 'innerHeight', { get: () => 812 }); if (ext) Object.defineProperty(navigator, 'standalone', { get: () => true }); localStorage['pugstadium.save.v1'] = JSON.stringify({ v: 1, seenTutorial: true, settings: { gfx, tall } }); }, [ext, tall, GFX]);
+      await p.goto(URL_); await p.waitForFunction(() => window.pugStadium); await p.evaluate(() => pugStadium.screens.go('open', { me: 'kuro', op: 'carp', first: 1 })); await p.waitForSelector('.act.big'); await p.waitForTimeout(300);
+      const r = await p.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), v = s => ['left', 'top', 'width', 'height'].map(k => Math.round(q(s)[k])).join(); return { app: Math.round(q('#app').bottom), cv: Math.round(q('#game').bottom), ui: ['.act.big', '.course', '.sb', '.tip', '.types'].map(v).join(' ') }; }); if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/ext-${tall}-${ext}.png` }); await c.close(); return r;
+    };
+    for (const tall of [true, false]) { const x = await at(false, tall), y = await at(true, tall); ok(x.app === 812 && y.app === 874 && y.cv === 874, `絵が下端まで届く（${tall ? '縦画面' : '回転表示'} ${x.app}→${y.app}）`); ok(tall ? x.ui === y.ui : x.ui.split(' ')[0] === y.ui.split(' ')[0], 'ボタンの位置と大きさは変わらない' + (x.ui === y.ui ? '' : ` ${x.ui} / ${y.ui}`)); }
+  },
   '3D が使えない端末': async () => {
     const [p] = await open({}, { settings: { innings: 3, gfx: '3d' } }); await p.addInitScript(() => { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : f.call(this, t, ...a); }; }); await p.reload(); await p.waitForFunction(() => window.pugStadium); await p.waitForSelector('#boot', { state: 'detached' }); ok(await p.evaluate(() => !pugStadium.cg && !document.getElementById('gl') && !!document.querySelector('.press')), 'WebGL がなければドット絵で動く');
     const c = await b.newContext({ serviceWorkers: 'block' }), q = await c.newPage(); await q.route('**/vendor/*', r => r.abort()); await q.goto(URL_); await q.waitForSelector('#boot', { state: 'detached' }); ok(await q.evaluate(() => !pugStadium.cg && !document.getElementById('boot-btn')), '3D の部品が届かなくてもドット絵で動く');

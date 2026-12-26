@@ -13,7 +13,7 @@ const js = (fn, ...args) => wd('/execute/async', { script: `const done = argumen
 const shot = async n => process.env.SHOTS && writeFileSync(`${process.env.SHOTS}/${n}.png`, Buffer.from(await wd('/screenshot'), 'base64'));
 try {
   sid = (await wd('', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: process.env.MINIBROWSER || '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', args: ['--automation'] } } } })).sessionId;
-  await wd('/timeouts', { script: 50000, pageLoad: 20000 }); await wd('/window/rect', { width: 844, height: 440 }); await wd('/url', { url: `http://localhost:${PORT}/` }); await sleep(2500);
+  await wd('/timeouts', { script: 50000, pageLoad: 20000 }); await wd('/window/rect', { width: 844, height: 440 }); await wd('/url', { url: `http://localhost:${PORT}/` }); for (let i = 0; i < 40; i++) { await sleep(500); if (await js(async () => !!document.querySelector('.press') && !document.getElementById('boot'))) break; }
   const s = await js(async () => ({ ua: navigator.userAgent, boot: document.getElementById('boot')?.innerText || '', title: !!document.querySelector('.press') }));
   console.log(s.ua); ok(s.title && !s.boot, 'タイトルが出る ' + s.boot.replace(/\s+/g, ' ')); await shot('title');
   if (s.title) {
